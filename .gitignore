@@ -1,0 +1,20 @@
+# Compilation Maven
+target/
+*.class
+
+# IntelliJ
+.idea/
+*.iml
+out/
+
+# Systèmes
+.DS_Store
+Thumbs.db
+
+# Modèles IA générés (fichiers binaires, recréés par l'entraînement)
+modeles/
+*.model
+*.ser
+
+# Journaux
+*.log

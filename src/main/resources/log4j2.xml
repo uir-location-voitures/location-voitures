@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="%d{HH:mm:ss} %-5level %logger{1} - %msg%n"/>
+        </Console>
+    </Appenders>
+    <Loggers>
+        <!-- Hibernate et Struts : seulement les avertissements et erreurs -->
+        <Logger name="org.hibernate" level="warn"/>
+        <Logger name="org.apache.struts2" level="warn"/>
+        <Logger name="com.opensymphony.xwork2" level="warn"/>
+        <!-- Notre code : niveau info -->
+        <Logger name="ma.uir.awd" level="info"/>
+        <Root level="warn">
+            <AppenderRef ref="Console"/>
+        </Root>
+    </Loggers>
+</Configuration>
