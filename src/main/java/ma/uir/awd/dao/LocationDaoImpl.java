@@ -1,6 +1,142 @@
+
 package ma.uir.awd.dao;
 
 import ma.uir.awd.model.Location;
+import ma.uir.awd.model.StatutLocation;
+import org.hibernate.Session;
 
-public class LocationDaoImpl extends GenericDaoImpl<Location, Long> implements ILocationDao {
+import java.util.Collections;
+import java.util.List;
+
+public class LocationDaoImpl
+        extends GenericDaoImpl<Location, Long>
+        implements ILocationDao {
+
+    @Override
+    public List<Location> findByAgent(Long idAgent) {
+
+        if (idAgent == null) {
+            return Collections.emptyList();
+        }
+
+        boolean shared = hasActiveTransaction();
+        Session session = shared
+                ? HibernateUtil.getCurrentSession()
+                : getSession();
+
+        try {
+            return session.createQuery(
+                            "FROM Location l " +
+                                    "WHERE l.agent.id = :idAgent " +
+                                    "ORDER BY l.dateDepart DESC",
+                            Location.class
+                    )
+                    .setParameter("idAgent", idAgent)
+                    .getResultList();
+
+        } catch (Exception e) {
+            throw new RuntimeException(
+                    "Erreur lors de la récupération des locations de l'agent.",
+                    e);
+        } finally {
+            if (!shared) {
+                session.close();
+            }
+        }
+    }
+
+    @Override
+    public List<Location> findEnCours() {
+
+        boolean shared = hasActiveTransaction();
+        Session session = shared
+                ? HibernateUtil.getCurrentSession()
+                : getSession();
+
+        try {
+            return session.createQuery(
+                            "FROM Location l " +
+                                    "WHERE l.statut = :statut " +
+                                    "ORDER BY l.dateRetourPrevue ASC",
+                            Location.class
+                    )
+                    .setParameter("statut", StatutLocation.EN_COURS)
+                    .getResultList();
+
+        } catch (Exception e) {
+            throw new RuntimeException(
+                    "Erreur lors de la récupération des locations en cours.",
+                    e);
+        } finally {
+            if (!shared) {
+                session.close();
+            }
+        }
+    }
+
+    @Override
+    public Boolean existeLocationEnRetard(Long idVehicule) {
+
+        if (idVehicule == null) {
+            return false;
+        }
+
+        boolean shared = hasActiveTransaction();
+        Session session = shared
+                ? HibernateUtil.getCurrentSession()
+                : getSession();
+
+        try {
+            Long count = session.createQuery(
+                            "SELECT COUNT(l) FROM Location l " +
+                                    "WHERE l.reservation.vehicule.id = :idVehicule " +
+                                    "AND l.statut = :statut " +
+                                    "AND l.dateRetourPrevue < CURRENT_DATE",
+                            Long.class
+                    )
+                    .setParameter("idVehicule", idVehicule)
+                    .setParameter("statut", StatutLocation.EN_COURS)
+                    .uniqueResult();
+
+            return count != null && count > 0;
+
+        } catch (Exception e) {
+            throw new RuntimeException(
+                    "Erreur lors de la vérification des locations en retard.",
+                    e);
+        } finally {
+            if (!shared) {
+                session.close();
+            }
+        }
+    }
+
+    @Override
+    public List<Location> findTerminees() {
+
+        boolean shared = hasActiveTransaction();
+        Session session = shared
+                ? HibernateUtil.getCurrentSession()
+                : getSession();
+
+        try {
+            return session.createQuery(
+                            "FROM Location l " +
+                                    "WHERE l.statut = :statut " +
+                                    "ORDER BY l.dateRetourEffective DESC",
+                            Location.class
+                    )
+                    .setParameter("statut", StatutLocation.TERMINEE)
+                    .getResultList();
+
+        } catch (Exception e) {
+            throw new RuntimeException(
+                    "Erreur lors de la récupération des locations terminées.",
+                    e);
+        } finally {
+            if (!shared) {
+                session.close();
+            }
+        }
+    }
 }
