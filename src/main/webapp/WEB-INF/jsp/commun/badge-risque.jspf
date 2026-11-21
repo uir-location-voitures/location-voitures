@@ -1,0 +1,6 @@
+<c:choose>
+    <c:when test="${empty proba}"><span class="badge gris">IA indisponible</span></c:when>
+    <c:when test="${proba >= 0.5}"><span class="badge rouge">ÉLEVÉ <fmt:formatNumber value="${proba}" type="percent"/></span></c:when>
+    <c:when test="${proba >= 0.2}"><span class="badge orange">MOYEN <fmt:formatNumber value="${proba}" type="percent"/></span></c:when>
+    <c:otherwise><span class="badge vert">FAIBLE <fmt:formatNumber value="${proba}" type="percent"/></span></c:otherwise>
+</c:choose>

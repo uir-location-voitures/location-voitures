@@ -24,4 +24,7 @@ public interface IReservationDao
     List<Reservation> findEnAttente();
 
     List<Reservation> findCloturees();
+
+    /** Réservations CONFIRMEE (départs à préparer par l'agent), client et véhicule chargés. */
+    List<Reservation> findConfirmees();
 }

@@ -72,8 +72,9 @@ public class VehiculeDaoImpl
     @Override
     public List<Vehicule> rechercher(CritereRecherche criteres) {
 
+        // JOIN FETCH : la catégorie est affichée dans les pages après fermeture de la session
         StringBuilder hql = new StringBuilder(
-                "FROM Vehicule v WHERE 1 = 1"
+                "SELECT v FROM Vehicule v JOIN FETCH v.categorie WHERE 1 = 1"
         );
 
         if (criteres != null) {
@@ -98,6 +99,8 @@ public class VehiculeDaoImpl
                 hql.append(" AND v.tarifJournalier <= :prixMax");
             }
         }
+
+        hql.append(" ORDER BY v.categorie.id, v.tarifJournalier");
 
         boolean sessionPartagee = hasActiveTransaction();
 

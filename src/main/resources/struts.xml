@@ -2,14 +2,222 @@
 <!DOCTYPE struts PUBLIC
         "-//Apache Software Foundation//DTD Struts Configuration 6.0//EN"
         "https://struts.apache.org/dtds/struts-6.0.dtd">
+<!--
+  Contrôleur Struts 2 : une action = une URL.
+  /            : connexion, inscription, déconnexion (public)
+  /client/...  : espace client        (AuthInterceptor, rôle CLIENT)
+  /agent/...   : espace agent         (AuthInterceptor, rôle AGENT)
+  /admin/...   : espace administrateur (AuthInterceptor, rôle ADMIN)
+  Après chaque formulaire POST : redirection (redirectAction) pour éviter le double envoi.
+-->
 <struts>
-    <constant name="struts.devMode" value="true"/>
+    <constant name="struts.devMode" value="false"/>
     <constant name="struts.enable.DynamicMethodInvocation" value="false"/>
+    <constant name="struts.i18n.encoding" value="UTF-8"/>
+    <constant name="struts.action.extension" value="action,,"/>
+    <constant name="struts.parameters.requireAnnotations" value="false"/>
 
-    <package name="default" namespace="/" extends="struts-default">
-        <!-- Contrôleur -> Vue. Les autres actions seront ajoutées au fur et à mesure. -->
+    <!-- ============================================================ Base commune -->
+    <package name="base" namespace="/" extends="struts-default" abstract="true">
+        <interceptors>
+            <interceptor name="auth" class="ma.uir.awd.web.AuthInterceptor"/>
+        </interceptors>
+
+        <global-results>
+            <result name="login" type="redirectAction">
+                <param name="namespace">/</param>
+                <param name="actionName">login</param>
+            </result>
+            <result name="interdit">/WEB-INF/jsp/interdit.jsp</result>
+            <result name="error">/WEB-INF/jsp/erreur.jsp</result>
+        </global-results>
+
+        <!-- Ordre imposé par la DTD : global-results, global-allowed-methods, global-exception-mappings -->
+        <global-allowed-methods>regex:.*</global-allowed-methods>
+
+        <global-exception-mappings>
+            <exception-mapping exception="java.lang.Exception" result="error"/>
+        </global-exception-mappings>
+    </package>
+
+    <!-- ============================================================ Public -->
+    <package name="public" namespace="/" extends="base">
         <action name="login" class="ma.uir.awd.web.LoginAction">
-            <result name="success">/WEB-INF/jsp/login.jsp</result>
+            <result name="input">/WEB-INF/jsp/login.jsp</result>
+            <result name="client" type="redirectAction"><param name="namespace">/client</param><param name="actionName">recherche</param></result>
+            <result name="agent" type="redirectAction"><param name="namespace">/agent</param><param name="actionName">fileAttente</param></result>
+            <result name="admin" type="redirectAction"><param name="namespace">/admin</param><param name="actionName">tableauDeBord</param></result>
+        </action>
+        <action name="connexion" class="ma.uir.awd.web.LoginAction" method="connexion">
+            <result name="input">/WEB-INF/jsp/login.jsp</result>
+            <result name="client" type="redirectAction"><param name="namespace">/client</param><param name="actionName">recherche</param></result>
+            <result name="agent" type="redirectAction"><param name="namespace">/agent</param><param name="actionName">fileAttente</param></result>
+            <result name="admin" type="redirectAction"><param name="namespace">/admin</param><param name="actionName">tableauDeBord</param></result>
+        </action>
+        <action name="inscription" class="ma.uir.awd.web.LoginAction" method="formulaireInscription">
+            <result name="input">/WEB-INF/jsp/inscription.jsp</result>
+        </action>
+        <action name="inscrire" class="ma.uir.awd.web.LoginAction" method="inscription">
+            <result name="input">/WEB-INF/jsp/inscription.jsp</result>
+            <result name="success" type="redirectAction">login</result>
+        </action>
+        <action name="deconnexion" class="ma.uir.awd.web.LoginAction" method="deconnexion">
+            <result name="success" type="redirectAction">login</result>
+        </action>
+    </package>
+
+    <!-- ============================================================ Client -->
+    <package name="client" namespace="/client" extends="base">
+        <interceptors>
+            <interceptor-stack name="pileClient">
+                <interceptor-ref name="auth"><param name="role">CLIENT</param></interceptor-ref>
+                <interceptor-ref name="defaultStack"/>
+            </interceptor-stack>
+        </interceptors>
+        <default-interceptor-ref name="pileClient"/>
+
+        <action name="recherche" class="ma.uir.awd.web.VehiculeAction" method="recherche">
+            <result name="success">/WEB-INF/jsp/client/recherche.jsp</result>
+        </action>
+        <action name="reservation" class="ma.uir.awd.web.ReservationAction" method="formulaire">
+            <result name="input">/WEB-INF/jsp/client/reservation.jsp</result>
+            <result name="recherche" type="redirectAction">recherche</result>
+        </action>
+        <action name="reserver" class="ma.uir.awd.web.ReservationAction" method="reserver">
+            <result name="input">/WEB-INF/jsp/client/reservation.jsp</result>
+            <result name="success" type="redirectAction">mesReservations</result>
+        </action>
+        <action name="mesReservations" class="ma.uir.awd.web.ReservationAction" method="mesReservations">
+            <result name="success">/WEB-INF/jsp/client/mes-reservations.jsp</result>
+        </action>
+        <action name="annuler" class="ma.uir.awd.web.ReservationAction" method="annuler">
+            <result name="success" type="redirectAction">mesReservations</result>
+        </action>
+    </package>
+
+    <!-- ============================================================ Agent -->
+    <package name="agent" namespace="/agent" extends="base">
+        <interceptors>
+            <interceptor-stack name="pileAgent">
+                <interceptor-ref name="auth"><param name="role">AGENT</param></interceptor-ref>
+                <interceptor-ref name="defaultStack"/>
+            </interceptor-stack>
+        </interceptors>
+        <default-interceptor-ref name="pileAgent"/>
+
+        <!-- Réservations -->
+        <action name="fileAttente" class="ma.uir.awd.web.ReservationAction" method="fileAttente">
+            <result name="success">/WEB-INF/jsp/agent/file-attente.jsp</result>
+        </action>
+        <action name="valider" class="ma.uir.awd.web.ReservationAction" method="valider">
+            <result name="success" type="redirectAction">fileAttente</result>
+        </action>
+        <action name="refuser" class="ma.uir.awd.web.ReservationAction" method="refuser">
+            <result name="success" type="redirectAction">fileAttente</result>
+        </action>
+
+        <!-- Départs et retours -->
+        <action name="departs" class="ma.uir.awd.web.LocationAction" method="departs">
+            <result name="success">/WEB-INF/jsp/agent/departs.jsp</result>
+        </action>
+        <action name="demarrer" class="ma.uir.awd.web.LocationAction" method="demarrer">
+            <result name="success" type="redirectAction">departs</result>
+        </action>
+        <action name="locations" class="ma.uir.awd.web.LocationAction" method="enCours">
+            <result name="success">/WEB-INF/jsp/agent/locations.jsp</result>
+        </action>
+        <action name="retour" class="ma.uir.awd.web.LocationAction" method="retour">
+            <result name="success" type="redirectAction">facture</result>
+            <result name="liste" type="redirectAction">locations</result>
+        </action>
+        <action name="facture" class="ma.uir.awd.web.LocationAction" method="facture">
+            <result name="success">/WEB-INF/jsp/agent/facture.jsp</result>
+            <result name="liste" type="redirectAction">locations</result>
+        </action>
+
+        <!-- Flotte et maintenance -->
+        <action name="flotte" class="ma.uir.awd.web.VehiculeAction" method="flotte">
+            <result name="success">/WEB-INF/jsp/agent/flotte.jsp</result>
+        </action>
+        <action name="vehicule" class="ma.uir.awd.web.VehiculeAction" method="formulaire">
+            <result name="input">/WEB-INF/jsp/agent/vehicule.jsp</result>
+        </action>
+        <action name="enregistrerVehicule" class="ma.uir.awd.web.VehiculeAction" method="enregistrer">
+            <result name="input">/WEB-INF/jsp/agent/vehicule.jsp</result>
+            <result name="success" type="redirectAction">flotte</result>
+        </action>
+        <action name="supprimerVehicule" class="ma.uir.awd.web.VehiculeAction" method="supprimer">
+            <result name="success" type="redirectAction">flotte</result>
+        </action>
+        <action name="maintenances" class="ma.uir.awd.web.VehiculeAction" method="maintenances">
+            <result name="success">/WEB-INF/jsp/agent/maintenances.jsp</result>
+        </action>
+        <action name="mettreEnMaintenance" class="ma.uir.awd.web.VehiculeAction" method="mettreEnMaintenance">
+            <result name="input">/WEB-INF/jsp/agent/maintenances.jsp</result>
+            <result name="success" type="redirectAction">
+                <param name="actionName">maintenances</param>
+                <param name="id">${id}</param>
+            </result>
+        </action>
+        <action name="terminerMaintenance" class="ma.uir.awd.web.VehiculeAction" method="terminerMaintenance">
+            <result name="success" type="redirectAction">
+                <param name="actionName">maintenances</param>
+                <param name="id">${id}</param>
+            </result>
+        </action>
+    </package>
+
+    <!-- ============================================================ Administrateur -->
+    <package name="admin" namespace="/admin" extends="base">
+        <interceptors>
+            <interceptor-stack name="pileAdmin">
+                <interceptor-ref name="auth"><param name="role">ADMIN</param></interceptor-ref>
+                <interceptor-ref name="defaultStack"/>
+            </interceptor-stack>
+        </interceptors>
+        <default-interceptor-ref name="pileAdmin"/>
+
+        <action name="tableauDeBord" class="ma.uir.awd.web.AdminAction" method="tableauDeBord">
+            <result name="success">/WEB-INF/jsp/admin/tableau-de-bord.jsp</result>
+        </action>
+        <action name="utilisateurs" class="ma.uir.awd.web.AdminAction" method="utilisateurs">
+            <result name="success">/WEB-INF/jsp/admin/utilisateurs.jsp</result>
+        </action>
+        <action name="creerAgent" class="ma.uir.awd.web.AdminAction" method="creerAgent">
+            <result name="input">/WEB-INF/jsp/admin/utilisateurs.jsp</result>
+            <result name="success" type="redirectAction">utilisateurs</result>
+        </action>
+        <action name="desactiver" class="ma.uir.awd.web.AdminAction" method="desactiver">
+            <result name="success" type="redirectAction">
+                <param name="actionName">utilisateurs</param>
+                <param name="filtreRole">${filtreRole}</param>
+            </result>
+        </action>
+        <action name="reactiver" class="ma.uir.awd.web.AdminAction" method="reactiver">
+            <result name="success" type="redirectAction">
+                <param name="actionName">utilisateurs</param>
+                <param name="filtreRole">${filtreRole}</param>
+            </result>
+        </action>
+        <action name="parametres" class="ma.uir.awd.web.AdminAction" method="parametres">
+            <result name="input">/WEB-INF/jsp/admin/parametres.jsp</result>
+        </action>
+        <action name="enregistrerParametres" class="ma.uir.awd.web.AdminAction" method="enregistrerParametres">
+            <result name="input">/WEB-INF/jsp/admin/parametres.jsp</result>
+            <result name="success" type="redirectAction">parametres</result>
+        </action>
+        <action name="categories" class="ma.uir.awd.web.AdminAction" method="categories">
+            <result name="success">/WEB-INF/jsp/admin/categories.jsp</result>
+        </action>
+        <action name="ajouterCategorie" class="ma.uir.awd.web.AdminAction" method="ajouterCategorie">
+            <result name="input">/WEB-INF/jsp/admin/categories.jsp</result>
+            <result name="success" type="redirectAction">categories</result>
+        </action>
+        <action name="modeles" class="ma.uir.awd.web.ModeleAction" method="modeles">
+            <result name="success">/WEB-INF/jsp/admin/modeles.jsp</result>
+        </action>
+        <action name="entrainer" class="ma.uir.awd.web.ModeleAction" method="entrainer">
+            <result name="success" type="redirectAction">modeles</result>
         </action>
     </package>
 </struts>

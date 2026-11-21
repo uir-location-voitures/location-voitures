@@ -2,7 +2,6 @@ package ma.uir.awd.model;
 
 import ma.uir.awd.dao.HibernateUtil;
 import org.hibernate.Session;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -35,11 +34,6 @@ class MappingTest {
         }
         assumeTrue(ok, "Base location_voitures non joignable : test ignoré");
         System.setProperty("db.url", URL);
-    }
-
-    @AfterAll
-    static void fermer() {
-        HibernateUtil.fermer();
     }
 
     private long compter(Session s, String entite) {
@@ -80,7 +74,7 @@ class MappingTest {
     void factureCoherenteAvecSaLocation() {
         try (Session s = HibernateUtil.getSessionFactory().openSession()) {
             Facture f = s.createQuery("select f from Facture f join fetch f.location l join fetch l.reservation r "
-                    + "join fetch r.vehicule where f.joursRetard > 0 order by f.id", Facture.class)
+                            + "join fetch r.vehicule where f.joursRetard > 0 order by f.id", Facture.class)
                     .setMaxResults(1).getSingleResult();
             Location l = f.getLocation();
             assertEquals(f.getJoursRetard().longValue(), l.getJoursRetard());

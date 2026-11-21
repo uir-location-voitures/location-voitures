@@ -55,7 +55,10 @@ public class LocationDaoImpl
 
         try {
             return session.createQuery(
-                            "FROM Location l " +
+                            "SELECT l FROM Location l " +
+                                    "JOIN FETCH l.reservation r " +
+                                    "JOIN FETCH r.client " +
+                                    "JOIN FETCH r.vehicule " +
                                     "WHERE l.statut = :statut " +
                                     "ORDER BY l.dateRetourPrevue ASC",
                             Location.class

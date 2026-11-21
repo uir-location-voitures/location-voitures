@@ -1,4 +1,3 @@
-
 package ma.uir.awd.dao;
 
 import ma.uir.awd.model.Reservation;
@@ -16,7 +15,11 @@ public class ReservationDaoImpl
         extends GenericDaoImpl<Reservation, Long>
         implements IReservationDao {
 
-    private static final List<StatutReservation> STATUTS_ACTIFS =
+    /**
+     * Statuts qui OCCUPENT le véhicule sur la période :
+     * utilisés pour la détection de conflit de dates.
+     */
+    private static final List<StatutReservation> STATUTS_OCCUPANTS =
             Arrays.asList(
                     StatutReservation.EN_ATTENTE,
                     StatutReservation.CONFIRMEE,
@@ -24,7 +27,32 @@ public class ReservationDaoImpl
             );
 
     /**
-     * Retrieves all reservations belonging to a client.
+     * Statuts « en cours » pour la limite par client
+     * (Parametres.maxReservationsEnCours) : une réservation CONVERTIE
+     * est devenue une location, elle ne compte plus dans la limite.
+     */
+    private static final List<StatutReservation> STATUTS_EN_COURS =
+            Arrays.asList(
+                    StatutReservation.EN_ATTENTE,
+                    StatutReservation.CONFIRMEE
+            );
+
+    /**
+     * Statuts dont l'issue est connue pour le modèle de fiabilité :
+     * CONVERTIE = honorée ; ANNULEE / EXPIREE = non honorée.
+     * REFUSEE est exclue : c'est une décision de l'agent,
+     * pas un comportement du client.
+     */
+    private static final List<StatutReservation> STATUTS_CLOTURES =
+            Arrays.asList(
+                    StatutReservation.CONVERTIE,
+                    StatutReservation.ANNULEE,
+                    StatutReservation.EXPIREE
+            );
+
+    /**
+     * Réservations d'un client, avec véhicule et catégorie chargés
+     * (affichage « Mes réservations » après fermeture de la session).
      */
     @Override
     public List<Reservation> findByClient(Long idClient) {
@@ -41,7 +69,9 @@ public class ReservationDaoImpl
 
         try {
             return session.createQuery(
-                            "FROM Reservation r " +
+                            "SELECT r FROM Reservation r " +
+                                    "JOIN FETCH r.vehicule v " +
+                                    "JOIN FETCH v.categorie " +
                                     "WHERE r.client.id = :idClient " +
                                     "ORDER BY r.dateCreation DESC",
                             Reservation.class
@@ -63,10 +93,9 @@ public class ReservationDaoImpl
     }
 
     /**
-     * Retrieves a reservation with a pessimistic write lock.
-     *
-     * An active transaction is mandatory.
-     * The transaction is managed by the métier layer.
+     * Réservation verrouillée en écriture (SELECT ... FOR UPDATE).
+     * Une transaction active est obligatoire : elle est gérée
+     * par la couche métier.
      */
     @Override
     public Reservation findByIdPourMiseAJour(Long id) {
@@ -93,8 +122,7 @@ public class ReservationDaoImpl
     }
 
     /**
-     * Checks whether an active reservation overlaps
-     * the requested period [debut, fin[.
+     * Vrai si une réservation occupante chevauche la période [debut, fin[.
      */
     @Override
     public boolean existeConflit(
@@ -127,7 +155,7 @@ public class ReservationDaoImpl
                             Long.class
                     )
                     .setParameter("idVehicule", idVehicule)
-                    .setParameterList("statuts", STATUTS_ACTIFS)
+                    .setParameterList("statuts", STATUTS_OCCUPANTS)
                     .setParameter("debut", debut)
                     .setParameter("fin", fin)
                     .uniqueResult();
@@ -148,10 +176,8 @@ public class ReservationDaoImpl
     }
 
     /**
-     * Counts active reservations belonging to a client.
-     *
-     * Active statuses:
-     * EN_ATTENTE, CONFIRMEE and CONVERTIE.
+     * Nombre de réservations EN COURS d'un client
+     * (EN_ATTENTE et CONFIRMEE uniquement).
      */
     @Override
     public Integer compterEnCoursParClient(Long idClient) {
@@ -175,7 +201,7 @@ public class ReservationDaoImpl
                             Long.class
                     )
                     .setParameter("idClient", idClient)
-                    .setParameterList("statuts", STATUTS_ACTIFS)
+                    .setParameterList("statuts", STATUTS_EN_COURS)
                     .uniqueResult();
 
             return nombre != null ? nombre.intValue() : 0;
@@ -194,7 +220,8 @@ public class ReservationDaoImpl
     }
 
     /**
-     * Retrieves reservations awaiting agent validation.
+     * File d'attente de l'agent : réservations EN_ATTENTE,
+     * avec client, véhicule et catégorie chargés pour l'affichage.
      */
     @Override
     public List<Reservation> findEnAttente() {
@@ -207,7 +234,10 @@ public class ReservationDaoImpl
 
         try {
             return session.createQuery(
-                            "FROM Reservation r " +
+                            "SELECT r FROM Reservation r " +
+                                    "JOIN FETCH r.client " +
+                                    "JOIN FETCH r.vehicule v " +
+                                    "JOIN FETCH v.categorie " +
                                     "WHERE r.statut = :statut " +
                                     "ORDER BY r.dateCreation ASC",
                             Reservation.class
@@ -232,8 +262,9 @@ public class ReservationDaoImpl
     }
 
     /**
-     * Retrieves reservations that have reached
-     * a terminal status.
+     * Réservations dont l'issue est connue (CONVERTIE, ANNULEE, EXPIREE) :
+     * jeu de données du modèle de fiabilité, trié chronologiquement
+     * pour le découpage train/test 80/20.
      */
     @Override
     public List<Reservation> findCloturees() {
@@ -246,24 +277,59 @@ public class ReservationDaoImpl
 
         try {
             return session.createQuery(
-                            "FROM Reservation r " +
+                            "SELECT r FROM Reservation r " +
+                                    "JOIN FETCH r.client " +
+                                    "JOIN FETCH r.vehicule v " +
+                                    "JOIN FETCH v.categorie " +
                                     "WHERE r.statut IN (:statuts) " +
-                                    "ORDER BY r.dateCreation DESC",
+                                    "ORDER BY r.dateCreation ASC",
                             Reservation.class
                     )
-                    .setParameterList(
-                            "statuts",
-                            Arrays.asList(
-                                    StatutReservation.REFUSEE,
-                                    StatutReservation.ANNULEE,
-                                    StatutReservation.EXPIREE
-                            )
-                    )
+                    .setParameterList("statuts", STATUTS_CLOTURES)
                     .getResultList();
 
         } catch (Exception e) {
             throw new RuntimeException(
                     "Erreur lors de la récupération des réservations clôturées.",
+                    e
+            );
+
+        } finally {
+            if (!shared) {
+                session.close();
+            }
+        }
+    }
+
+    /**
+     * Réservations CONFIRMEE, de la plus proche à la plus lointaine :
+     * liste des départs à préparer par l'agent.
+     */
+    @Override
+    public List<Reservation> findConfirmees() {
+
+        boolean shared = hasActiveTransaction();
+
+        Session session = shared
+                ? HibernateUtil.getCurrentSession()
+                : getSession();
+
+        try {
+            return session.createQuery(
+                            "SELECT r FROM Reservation r " +
+                                    "JOIN FETCH r.client " +
+                                    "JOIN FETCH r.vehicule v " +
+                                    "JOIN FETCH v.categorie " +
+                                    "WHERE r.statut = :statut " +
+                                    "ORDER BY r.dateDebut ASC",
+                            Reservation.class
+                    )
+                    .setParameter("statut", StatutReservation.CONFIRMEE)
+                    .getResultList();
+
+        } catch (Exception e) {
+            throw new RuntimeException(
+                    "Erreur lors de la récupération des réservations confirmées.",
                     e
             );
 

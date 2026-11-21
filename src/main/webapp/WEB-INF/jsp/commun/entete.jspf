@@ -1,0 +1,48 @@
+<c:set var="ctx" value="${pageContext.request.contextPath}"/>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><c:out value="${titre}"/> — Location de voitures</title>
+    <link rel="stylesheet" href="${ctx}/css/style.css">
+</head>
+<body>
+<header>
+    <div class="logo">🚗 Agence Location</div>
+    <nav>
+        <c:choose>
+            <c:when test="${role == 'CLIENT'}">
+                <a href="${ctx}/client/recherche">Rechercher un véhicule</a>
+                <a href="${ctx}/client/mesReservations">Mes réservations</a>
+            </c:when>
+            <c:when test="${role == 'AGENT'}">
+                <a href="${ctx}/agent/fileAttente">File d'attente</a>
+                <a href="${ctx}/agent/departs">Départs</a>
+                <a href="${ctx}/agent/locations">Locations en cours</a>
+                <a href="${ctx}/agent/flotte">Flotte</a>
+            </c:when>
+            <c:when test="${role == 'ADMIN'}">
+                <a href="${ctx}/admin/tableauDeBord">Tableau de bord</a>
+                <a href="${ctx}/admin/utilisateurs">Utilisateurs</a>
+                <a href="${ctx}/admin/categories">Catégories</a>
+                <a href="${ctx}/admin/parametres">Paramètres</a>
+                <a href="${ctx}/admin/modeles">Modèles IA</a>
+            </c:when>
+        </c:choose>
+    </nav>
+    <div class="compte">
+        <c:if test="${not empty nomComplet}">
+            <c:out value="${nomComplet}"/> (<c:out value="${role}"/>)
+            <a href="${ctx}/deconnexion">Déconnexion</a>
+        </c:if>
+    </div>
+</header>
+<main>
+<c:set var="messageFlash" value="${flash}"/>
+<c:if test="${not empty messageFlash}">
+    <div class="message ${fn:startsWith(messageFlash, 'Erreur') ? 'erreur' : 'ok'}"><c:out value="${messageFlash}"/></div>
+</c:if>
+<c:forEach var="e" items="${actionErrors}">
+    <div class="message erreur"><c:out value="${e}"/></div>
+</c:forEach>
