@@ -112,7 +112,7 @@ public final class ExtracteurFiabilite {
         if (x[I_DELAI] > 20) {
             f.add("Réservation faite " + (int) x[I_DELAI] + " jours à l'avance");
         }
-        if (x[I_KM_JOUR] > 300) {
+        if (x[I_KM_JOUR] > 170) {
             f.add("Kilométrage estimé élevé (" + Math.round(x[I_KM_JOUR]) + " km/jour)");
         }
         return f;

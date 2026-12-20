@@ -127,6 +127,7 @@ public final class EvaluateurModele {
             RandomForest rf = new RandomForest();
             rf.setNumIterations(NB_ARBRES);
             rf.setSeed(GRAINE);
+            rf.setMaxDepth(10);
             rf.buildClassifier(data);
             return rf;
         } catch (Exception e) {
