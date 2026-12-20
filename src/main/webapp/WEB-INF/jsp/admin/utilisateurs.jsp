@@ -37,8 +37,8 @@
 </table>
 <p class="discret">200 lignes maximum : utilisez le filtre pour trouver un client.</p>
 
-<div class="carte" style="max-width:760px">
-    <h2 style="margin-top:0">Créer un compte agent</h2>
+<div class="carte large">
+    <h2>Créer un compte agent</h2>
     <form method="post" action="${ctx}/admin/creerAgent">
         <div class="grille">
             <div class="champ"><label>Prénom</label><input name="prenom" value="<c:out value='${prenom}'/>" required></div>

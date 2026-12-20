@@ -8,7 +8,7 @@
     <c:forEach var="t" items="${fn:split('FIABILITE,RETARD', ',')}">
         <c:set var="m" value="${t == 'FIABILITE' ? metriquesFiabilite : metriquesRetard}"/>
         <div class="carte">
-            <h2 style="margin-top:0">${t == 'FIABILITE' ? 'Fiabilité du client' : 'Risque de retard'}</h2>
+            <h2>${t == 'FIABILITE' ? 'Fiabilité du client' : 'Risque de retard'}</h2>
             <p class="discret">${t == 'FIABILITE'
                 ? 'Probabilité qu une réservation ne soit pas honorée (affichée à la validation).'
                 : 'Probabilité de retour en retard (calculée au départ du véhicule).'}</p>

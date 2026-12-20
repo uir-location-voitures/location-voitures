@@ -2,7 +2,7 @@
 <c:set var="titre" value="${empty id ? 'Ajouter un véhicule' : 'Modifier un véhicule'}"/>
 <%@ include file="/WEB-INF/jsp/commun/entete.jspf" %>
 <h1><c:out value="${titre}"/></h1>
-<div class="carte" style="max-width:760px">
+<div class="carte large">
     <form method="post" action="${ctx}/agent/enregistrerVehicule">
         <c:if test="${not empty id}"><input type="hidden" name="id" value="${id}"></c:if>
         <div class="grille">

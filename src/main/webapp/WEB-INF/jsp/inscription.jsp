@@ -1,8 +1,9 @@
 <%@ include file="/WEB-INF/jsp/commun/taglibs.jspf" %>
 <c:set var="titre" value="Inscription"/>
 <%@ include file="/WEB-INF/jsp/commun/entete.jspf" %>
-<div class="carte" style="max-width:720px;margin:24px auto">
+<div class="carte formulaire">
     <h1>Créer un compte client</h1>
+    <p class="sous-titre">Quelques informations suffisent pour réserver votre premier véhicule.</p>
     <form method="post" action="${ctx}/inscrire">
         <div class="grille">
             <div class="champ"><label>Prénom</label><input name="prenom" value="<c:out value='${prenom}'/>" required></div>
