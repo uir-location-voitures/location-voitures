@@ -5,7 +5,7 @@
 <p>Statut actuel : <strong>${vehicule.statut}</strong> · ${vehicule.kilometrage} km</p>
 
 <div class="carte">
-    <h2 style="margin-top:0">Programmer une maintenance</h2>
+    <h2>Programmer une maintenance</h2>
     <form class="ligne" method="post" action="${ctx}/agent/mettreEnMaintenance">
         <input type="hidden" name="id" value="${vehicule.id}">
         <div><label>Type</label>

@@ -2,7 +2,7 @@
 <c:set var="titre" value="Réserver"/>
 <%@ include file="/WEB-INF/jsp/commun/entete.jspf" %>
 <h1>Réserver : <c:out value="${vehicule.marque} ${vehicule.modele}"/></h1>
-<div class="carte" style="max-width:720px">
+<div class="carte large">
     <p>Du <strong><c:out value="${dateDebut}"/></strong> au <strong><c:out value="${dateFin}"/></strong>
        · ${vehicule.tarifJournalier} MAD / jour · ${vehicule.carburant} · ${vehicule.boiteVitesse}</p>
     <c:if test="${not empty prixEstime}">
@@ -22,7 +22,7 @@
         <c:forEach var="e" items="${equipements}">
             <c:set var="coche" value="false"/>
             <c:forEach var="idChoisi" items="${equipementIds}"><c:if test="${idChoisi == e.id}"><c:set var="coche" value="true"/></c:if></c:forEach>
-            <div><label style="color:inherit;font-size:14px">
+            <div><label class="option">
                 <input type="checkbox" name="equipementIds" value="${e.id}" ${coche ? 'checked' : ''}>
                 <c:out value="${e.libelle}"/> (+${e.prixJournalier} MAD / jour)</label></div>
         </c:forEach>

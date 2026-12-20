@@ -8,32 +8,34 @@
     <link rel="stylesheet" href="${ctx}/css/style.css">
 </head>
 <body>
+<c:set var="uri" value="${not empty requestScope['javax.servlet.forward.request_uri'] ? requestScope['javax.servlet.forward.request_uri'] : pageContext.request.requestURI}"/>
 <header>
-    <div class="logo">🚗 Agence Location</div>
+    <div class="logo">Agence Location</div>
     <nav>
         <c:choose>
             <c:when test="${role == 'CLIENT'}">
-                <a href="${ctx}/client/recherche">Rechercher un véhicule</a>
-                <a href="${ctx}/client/mesReservations">Mes réservations</a>
+                <a href="${ctx}/client/recherche" class="${fn:contains(uri, '/client/recherche') || fn:contains(uri, '/client/reservation') ? 'actif' : ''}">Rechercher un véhicule</a>
+                <a href="${ctx}/client/mesReservations" class="${fn:contains(uri, '/client/mesReservations') ? 'actif' : ''}">Mes réservations</a>
             </c:when>
             <c:when test="${role == 'AGENT'}">
-                <a href="${ctx}/agent/fileAttente">File d'attente</a>
-                <a href="${ctx}/agent/departs">Départs</a>
-                <a href="${ctx}/agent/locations">Locations en cours</a>
-                <a href="${ctx}/agent/flotte">Flotte</a>
+                <a href="${ctx}/agent/fileAttente" class="${fn:contains(uri, '/agent/fileAttente') ? 'actif' : ''}">File d'attente</a>
+                <a href="${ctx}/agent/departs" class="${fn:contains(uri, '/agent/departs') ? 'actif' : ''}">Départs</a>
+                <a href="${ctx}/agent/locations" class="${fn:contains(uri, '/agent/locations') ? 'actif' : ''}">Locations en cours</a>
+                <a href="${ctx}/agent/flotte" class="${fn:contains(uri, '/agent/flotte') ? 'actif' : ''}">Flotte</a>
             </c:when>
             <c:when test="${role == 'ADMIN'}">
-                <a href="${ctx}/admin/tableauDeBord">Tableau de bord</a>
-                <a href="${ctx}/admin/utilisateurs">Utilisateurs</a>
-                <a href="${ctx}/admin/categories">Catégories</a>
-                <a href="${ctx}/admin/parametres">Paramètres</a>
-                <a href="${ctx}/admin/modeles">Modèles IA</a>
+                <a href="${ctx}/admin/tableauDeBord" class="${fn:contains(uri, '/admin/tableauDeBord') ? 'actif' : ''}">Tableau de bord</a>
+                <a href="${ctx}/admin/utilisateurs" class="${fn:contains(uri, '/admin/utilisateurs') ? 'actif' : ''}">Utilisateurs</a>
+                <a href="${ctx}/admin/categories" class="${fn:contains(uri, '/admin/categories') ? 'actif' : ''}">Catégories</a>
+                <a href="${ctx}/admin/parametres" class="${fn:contains(uri, '/admin/parametres') ? 'actif' : ''}">Paramètres</a>
+                <a href="${ctx}/admin/modeles" class="${fn:contains(uri, '/admin/modeles') ? 'actif' : ''}">Modèles IA</a>
             </c:when>
         </c:choose>
     </nav>
     <div class="compte">
         <c:if test="${not empty nomComplet}">
-            <c:out value="${nomComplet}"/> (<c:out value="${role}"/>)
+            <span><c:out value="${nomComplet}"/></span>
+            <span class="role"><c:out value="${role}"/></span>
             <a href="${ctx}/deconnexion">Déconnexion</a>
         </c:if>
     </div>

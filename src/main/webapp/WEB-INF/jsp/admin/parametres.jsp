@@ -2,7 +2,7 @@
 <c:set var="titre" value="Paramètres"/>
 <%@ include file="/WEB-INF/jsp/commun/entete.jspf" %>
 <h1>Paramètres de l'agence</h1>
-<div class="carte" style="max-width:560px">
+<div class="carte moyen">
     <form method="post" action="${ctx}/admin/enregistrerParametres">
         <div class="champ"><label>Taux de TVA (0.20 = 20 %)</label>
             <input name="tauxTva" value="<c:out value='${tauxTva}'/>" required></div>
