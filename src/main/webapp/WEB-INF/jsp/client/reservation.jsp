@@ -1,8 +1,11 @@
+<%@ taglib prefix="flotte" tagdir="/WEB-INF/tags" %>
 <%@ include file="/WEB-INF/jsp/commun/taglibs.jspf" %>
 <c:set var="titre" value="Réserver"/>
 <%@ include file="/WEB-INF/jsp/commun/entete.jspf" %>
 <h1>Réserver : <c:out value="${vehicule.marque} ${vehicule.modele}"/></h1>
 <div class="carte large">
+    <flotte:photo voiture="${vehicule}" classe="photo-vehicule photo-fiche"/>
+    <p class="legende"><c:out value="${vehicule.marque} ${vehicule.modele}"/></p>
     <p>Du <strong><c:out value="${dateDebut}"/></strong> au <strong><c:out value="${dateFin}"/></strong>
        · ${vehicule.tarifJournalier} MAD / jour · ${vehicule.carburant} · ${vehicule.boiteVitesse}</p>
     <c:if test="${not empty prixEstime}">
@@ -32,4 +35,5 @@
         <a class="bouton secondaire" href="${ctx}/client/recherche?dateDebut=${dateDebut}&dateFin=${dateFin}">Retour</a>
     </form>
 </div>
+<p class="discret"><a href="${ctx}/catalogue/credits.html">Photos illustratives et crédits</a></p>
 <%@ include file="/WEB-INF/jsp/commun/pied.jspf" %>

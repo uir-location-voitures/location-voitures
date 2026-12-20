@@ -2,6 +2,7 @@ package ma.uir.awd.metier;
 
 import ma.uir.awd.model.Facture;
 import ma.uir.awd.model.Location;
+import ma.uir.awd.model.StatutLocation;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,4 +25,13 @@ public interface ILocationMetier {
     List<Location> locationsEnCours();
 
     List<Location> historiqueAgent(Long idAgent);
+
+    /** Locations gérées par l'agent, avec leur facture (agent : « Mon historique »). */
+    List<LigneLocation> historiqueAgentAvecFactures(Long idAgent);
+
+    /**
+     * Toutes les locations de l'agence avec leur facture (administrateur),
+     * plus récentes d'abord. statut null = tous les statuts.
+     */
+    List<LigneLocation> toutesLesLocations(StatutLocation statut, int max);
 }

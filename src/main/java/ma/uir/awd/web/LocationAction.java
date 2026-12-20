@@ -1,6 +1,9 @@
 package ma.uir.awd.web;
 
+import ma.uir.awd.metier.FactureMetierImpl;
+import ma.uir.awd.metier.IFactureMetier;
 import ma.uir.awd.metier.ILocationMetier;
+import ma.uir.awd.metier.LigneLocation;
 import ma.uir.awd.metier.IReservationMetier;
 import ma.uir.awd.metier.LocationMetierImpl;
 import ma.uir.awd.metier.MetierException;
@@ -21,6 +24,7 @@ public class LocationAction extends BaseAction {
 
     private final ILocationMetier locationMetier = new LocationMetierImpl();
     private final IReservationMetier reservationMetier = new ReservationMetierImpl();
+    private final IFactureMetier factureMetier = new FactureMetierImpl();
 
     private Long id;               // réservation (départ) ou location (retour)
     private String km;
@@ -30,6 +34,8 @@ public class LocationAction extends BaseAction {
     private List<Reservation> reservations = Collections.emptyList();
     private List<Location> locations = Collections.emptyList();
     private Facture facture;
+    private Long factureId;
+    private List<LigneLocation> historique = Collections.emptyList();
 
     public String departs() {
         reservations = reservationMetier.reservationsConfirmees();
@@ -71,10 +77,36 @@ public class LocationAction extends BaseAction {
         }
     }
 
-    /** Affiche la dernière facture émise par cet agent. */
+    /**
+     * Affiche une facture : celle demandée (factureId, depuis l'historique)
+     * ou, sinon, la dernière émise par cet agent (juste après un retour).
+     */
     public String facture() {
+        if (factureId != null) {
+            try {
+                facture = factureMetier.facture(factureId);
+                return SUCCESS;
+            } catch (MetierException e) {
+                flash("Erreur : " + e.getMessage());
+                return "liste";
+            }
+        }
         facture = (Facture) session().get(SESSION_FACTURE);
         return facture == null ? "liste" : SUCCESS;
+    }
+
+    /** Historique des locations gérées par l'agent connecté (départ ou retour). */
+    public String historique() {
+        historique = locationMetier.historiqueAgentAvecFactures(utilisateurId());
+        return SUCCESS;
+    }
+
+    /** Chiffre d'affaires TTC des locations facturées de l'historique. */
+    public java.math.BigDecimal getTotalHistorique() {
+        return historique.stream()
+                .filter(l -> l.getFacture() != null)
+                .map(l -> l.getFacture().getMontantTtc())
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
     }
 
     public LocalDate getAujourdhui() {
@@ -92,4 +124,7 @@ public class LocationAction extends BaseAction {
     public List<Reservation> getReservations() { return reservations; }
     public List<Location> getLocations() { return locations; }
     public Facture getFacture() { return facture; }
+    public Long getFactureId() { return factureId; }
+    public void setFactureId(Long factureId) { this.factureId = factureId; }
+    public List<LigneLocation> getHistorique() { return historique; }
 }

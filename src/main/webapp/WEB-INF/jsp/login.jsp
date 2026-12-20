@@ -12,6 +12,5 @@
         <button class="plein" type="submit">Se connecter</button>
     </form>
     <p class="discret centre-texte">Pas encore de compte ? <a href="${ctx}/inscription">Créer un compte client</a></p>
-    <p class="demo">Démo : admin@agence.ma / admin123 — agents : agent123 — clients : client123</p>
 </div>
 <%@ include file="/WEB-INF/jsp/commun/pied.jspf" %>

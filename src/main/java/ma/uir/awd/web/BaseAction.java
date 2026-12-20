@@ -4,7 +4,13 @@ import com.opensymphony.xwork2.ActionContext;
 import com.opensymphony.xwork2.ActionSupport;
 import ma.uir.awd.metier.MetierException;
 
+import org.apache.struts2.ServletActionContext;
+
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
@@ -20,6 +26,11 @@ public abstract class BaseAction extends ActionSupport {
     public static final String SESSION_ROLE = "role";
     public static final String SESSION_NOM = "nomComplet";
     private static final String SESSION_FLASH = "flash";
+    private static final String SESSION_JETON = "jetonCsrf";
+    private static final SecureRandom ALEATOIRE = new SecureRandom();
+
+    /** Jeton anti-CSRF renvoyé par les formulaires sensibles (champ caché « jeton »). */
+    private String jeton;
 
     public static final String ROLE_CLIENT = "CLIENT";
     public static final String ROLE_AGENT = "AGENT";
@@ -56,6 +67,45 @@ public abstract class BaseAction extends ActionSupport {
     protected String erreur(MetierException e, String resultat) {
         addActionError(e.getMessage());
         return resultat;
+    }
+
+    // ------------------------------------------------------------ Sécurité
+
+    /**
+     * Jeton anti-CSRF de la session (créé à la première demande).
+     * Les JSP le mettent dans un champ caché : un site tiers ne peut pas le connaître,
+     * donc il ne peut pas déclencher une suppression à la place de l'utilisateur connecté.
+     */
+    public String getJetonCsrf() {
+        Object j = session().get(SESSION_JETON);
+        if (j == null) {
+            byte[] octets = new byte[32];
+            ALEATOIRE.nextBytes(octets);
+            j = Base64.getUrlEncoder().withoutPadding().encodeToString(octets);
+            session().put(SESSION_JETON, j);
+        }
+        return j.toString();
+    }
+
+    public void setJeton(String jeton) {
+        this.jeton = jeton;
+    }
+
+    /**
+     * À appeler au début de toute action qui modifie ou supprime des données sensibles :
+     * la requête doit être un POST (pas un simple lien) et porter le bon jeton anti-CSRF.
+     */
+    protected void verifierRequeteSecurisee() {
+        String methode = ServletActionContext.getRequest().getMethod();
+        if (!"POST".equalsIgnoreCase(methode)) {
+            throw new MetierException("Action refusée : elle doit être envoyée par un formulaire (POST).");
+        }
+        Object attendu = session().get(SESSION_JETON);
+        boolean valide = attendu != null && jeton != null && MessageDigest.isEqual(
+                attendu.toString().getBytes(StandardCharsets.UTF_8), jeton.getBytes(StandardCharsets.UTF_8));
+        if (!valide) {
+            throw new MetierException("Action refusée : jeton de sécurité invalide. Rechargez la page et recommencez.");
+        }
     }
 
     // ------------------------------------------------------------ Conversions

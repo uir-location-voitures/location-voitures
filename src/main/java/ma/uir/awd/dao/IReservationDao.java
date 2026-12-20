@@ -29,4 +29,7 @@ public interface IReservationDao
 
     /** Réservations CONFIRMEE (départs à préparer par l'agent), client et véhicule chargés. */
     List<Reservation> findConfirmees();
+
+    /** Nombre de réservations (tous statuts) d'un véhicule : son historique. */
+    long compterParVehicule(Long idVehicule);
 }

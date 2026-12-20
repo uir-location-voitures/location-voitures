@@ -29,7 +29,10 @@ public class FactureDaoImpl
         try {
             return session.createQuery(
                             "SELECT f FROM Facture f " +
-                                    "WHERE f.location.reservation.client.id = :idClient " +
+                                    "JOIN FETCH f.location l " +
+                                    "JOIN FETCH l.reservation r " +
+                                    "JOIN FETCH r.vehicule " +
+                                    "WHERE r.client.id = :idClient " +
                                     "ORDER BY f.dateEmission DESC",
                             Facture.class
                     )
@@ -147,5 +150,34 @@ public class FactureDaoImpl
                 session.close();
             }
         }
+    }
+
+    @Override
+    public Facture findDetail(Long idFacture) {
+        if (idFacture == null) {
+            return null;
+        }
+        return lire(session -> session.createQuery(
+                        "SELECT f FROM Facture f " +
+                        "JOIN FETCH f.location l " +
+                        "JOIN FETCH l.agent " +
+                        "JOIN FETCH l.reservation r " +
+                        "JOIN FETCH r.client " +
+                        "JOIN FETCH r.vehicule v " +
+                        "JOIN FETCH v.categorie " +
+                        "WHERE f.id = :id", Facture.class)
+                .setParameter("id", idFacture)
+                .getResultStream().findFirst().orElse(null), "Erreur lors du chargement de la facture.");
+    }
+
+    @Override
+    public List<Facture> findByLocations(List<Long> idsLocations) {
+        if (idsLocations == null || idsLocations.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return lire(session -> session.createQuery(
+                        "SELECT f FROM Facture f JOIN FETCH f.location l WHERE l.id IN (:ids)", Facture.class)
+                .setParameterList("ids", idsLocations)
+                .getResultList(), "Erreur lors de la récupération des factures.");
     }
 }

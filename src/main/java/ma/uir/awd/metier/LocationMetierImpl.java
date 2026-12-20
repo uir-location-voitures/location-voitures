@@ -169,6 +169,39 @@ public class LocationMetierImpl implements ILocationMetier {
         return locationDao.findByAgent(idAgent);
     }
 
+    @Override
+    public List<LigneLocation> historiqueAgentAvecFactures(Long idAgent) {
+        if (idAgent == null) {
+            throw new MetierException("Agent inconnu.");
+        }
+        return avecFactures(locationDao.findHistoriqueAgent(idAgent));
+    }
+
+    @Override
+    public List<LigneLocation> toutesLesLocations(StatutLocation statut, int max) {
+        if (max < 1 || max > 1000) {
+            throw new MetierException("Le nombre de lignes doit être entre 1 et 1000.");
+        }
+        return avecFactures(locationDao.findToutes(statut, max));
+    }
+
+    /** Associe à chaque location sa facture (une seule requête pour toutes les factures). */
+    private List<LigneLocation> avecFactures(List<Location> locations) {
+        java.util.Map<Long, Facture> parLocation = new java.util.HashMap<>();
+        java.util.List<Long> ids = new java.util.ArrayList<>();
+        for (Location l : locations) {
+            ids.add(l.getId());
+        }
+        for (Facture f : factureDao.findByLocations(ids)) {
+            parLocation.put(f.getLocation().getId(), f);
+        }
+        java.util.List<LigneLocation> lignes = new java.util.ArrayList<>();
+        for (Location l : locations) {
+            lignes.add(new LigneLocation(l, parLocation.get(l.getId())));
+        }
+        return lignes;
+    }
+
     // ------------------------------------------------------------------ Outils
 
     private Double predireRetard(Long idReservation) {

@@ -4,6 +4,7 @@ import ma.uir.awd.model.CritereRecherche;
 import ma.uir.awd.model.Maintenance;
 import ma.uir.awd.model.Vehicule;
 
+import java.io.File;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -17,6 +18,30 @@ public interface IVehiculeMetier {
 
     /** Refusé si le véhicule a déjà été réservé (historique à conserver). */
     void supprimer(Long idVehicule);
+
+    /**
+     * Suppression sécurisée : en plus des règles de supprimer(id), l'agent doit
+     * retaper l'immatriculation du véhicule pour confirmer.
+     */
+    void supprimer(Long idVehicule, String immatriculationConfirmee);
+
+    /**
+     * Raison pour laquelle le véhicule ne peut pas être supprimé,
+     * ou null s'il peut l'être (affichée sur la page de confirmation).
+     */
+    String motifRefusSuppression(Long idVehicule);
+
+    /** Nombre de réservations (historique) du véhicule. */
+    long nombreReservations(Long idVehicule);
+
+    /**
+     * Enregistre la photo du véhicule (JPG, PNG ou WEBP, 2 Mo maximum)
+     * et remplace l'ancienne.
+     */
+    Vehicule enregistrerPhoto(Long idVehicule, File fichier);
+
+    /** Fichier de la photo du véhicule, ou null s'il n'en a pas. */
+    File fichierPhoto(Long idVehicule);
 
     Vehicule trouver(Long idVehicule);
 

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flotte — module Spring Boot</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; margin: 0; background: #f9fafb; color: #1d2939; }
+  header { background: #fff; border-bottom: 1px solid #eaecf0; padding: 16px 32px; display: flex; gap: 16px; align-items: baseline; }
+  header b { font-size: 18px; } header span { color: #667085; font-size: 14px; }
+  main { max-width: 1120px; margin: 24px auto; padding: 0 24px; }
+  form { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; background: #fff; border: 1px solid #eaecf0; border-radius: 12px; padding: 16px; }
+  label { display: block; font-size: 12px; color: #667085; margin-bottom: 4px; }
+  input, select { padding: 8px 10px; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; }
+  button { padding: 9px 16px; border-radius: 8px; border: 0; background: #2563eb; color: #fff; font: inherit; cursor: pointer; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-top: 20px; }
+  .carte { background: #fff; border: 1px solid #eaecf0; border-radius: 12px; padding: 14px; }
+  .photo { width: 100%; aspect-ratio: 16/9; border-radius: 8px; object-fit: contain; background: #eef2f8; display: flex; align-items: center; justify-content: center; text-align: center; color: #475467; font-weight: 600; }
+  h3 { margin: 10px 0 4px; } .discret { color: #667085; font-size: 13px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .DISPONIBLE { background: #ecfdf3; color: #067647; } .LOUE { background: #fffaeb; color: #b54708; } .EN_MAINTENANCE { background: #fef3f2; color: #b42318; }
+  #erreur { color: #b42318; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header><b>Flotte — Spring Boot + Spring Data JPA</b><span>Bonus : même base, mêmes entités, même interface IVehiculeMetier que l'application Struts</span></header>
+<main>
+  <form id="filtres">
+    <div><label>Catégorie</label><select name="categorieId"><option value="">Toutes</option></select></div>
+    <div><label>Carburant</label><select name="carburant"><option value="">Tous</option><option>ESSENCE</option><option>DIESEL</option><option>HYBRIDE</option><option>ELECTRIQUE</option></select></div>
+    <div><label>Prix min</label><input name="prixMin" type="number" min="0" style="width:100px"></div>
+    <div><label>Prix max</label><input name="prixMax" type="number" min="0" style="width:100px"></div>
+    <div><label>Du</label><input name="debut" type="date"></div>
+    <div><label>Au</label><input name="fin" type="date"></div>
+    <button type="submit">Rechercher</button>
+    <span class="discret" id="compte"></span>
+  </form>
+  <div id="erreur"></div>
+  <div class="grille" id="liste"></div>
+  <p><a href="/catalogue/credits.html">Photos illustratives et crédits</a></p>
+</main>
+<script>
+  const texte = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  async function chargerCategories() {
+    const cats = await (await fetch("/api/categories")).json();
+    const sel = document.querySelector("[name=categorieId]");
+    for (const [id, libelle] of Object.entries(cats)) sel.add(new Option(libelle, id));
+  }
+
+  async function rechercher(e) {
+    if (e) e.preventDefault();
+    const params = new URLSearchParams();
+    for (const [k, v] of new FormData(document.getElementById("filtres"))) if (v) params.append(k, v);
+    const rep = await fetch("/api/vehicules?" + params);
+    const donnees = await rep.json();
+    document.getElementById("erreur").textContent = rep.ok ? "" : donnees.erreur;
+    if (!rep.ok) return;
+    document.getElementById("compte").textContent = donnees.length + " véhicule(s)";
+    document.getElementById("liste").innerHTML = donnees.map(v => `
+      <div class="carte">
+        <img class="photo" src="${v.photoUrl}" alt="${texte(v.marque + " " + v.modele)}"
+             onerror="this.outerHTML='<div class=&quot;photo&quot;>${texte(v.marque + " " + v.modele)}</div>'">
+        <h3>${texte(v.marque)} ${texte(v.modele)}</h3>
+        <div class="discret">${texte(v.immatriculation)} · ${texte(v.categorie)} · ${v.carburant} · ${v.boite}</div>
+        <p><b>${v.tarifJournalier} MAD</b> / jour · ${v.kilometrage} km · <span class="badge ${v.statut}">${v.statut}</span></p>
+      </div>`).join("");
+  }
+
+  document.getElementById("filtres").addEventListener("submit", rechercher);
+  chargerCategories().then(() => rechercher());
+</script>
+</body>
+</html>

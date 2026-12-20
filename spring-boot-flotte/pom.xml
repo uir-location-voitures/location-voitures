@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  BONUS du cahier des charges : le module « gestion de la flotte » porté sur
+  Spring Boot + Spring Data JPA, en RÉUTILISANT les mêmes interfaces métier.
+
+  Réutilisé tel quel depuis le projet principal (../src/main/java) :
+    - les entités       ma.uir.awd.model.*        (même mapping JPA, même base MySQL)
+    - l'interface       ma.uir.awd.metier.IVehiculeMetier
+    - MetierException et StockagePhotos (mêmes règles pour les photos)
+  Nouveau ici : l'implémentation Spring de IVehiculeMetier (repositories Spring Data JPA)
+  et une API REST + une page HTML de démonstration.
+
+  Lancer (base MySQL démarrée) :  mvn spring-boot:run   puis  http://localhost:8081
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Spring Boot 2.7 : javax.persistence + Hibernate 5.6, comme le projet principal -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>2.7.18</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>ma.uir.awd</groupId>
+    <artifactId>flotte-spring-boot</artifactId>
+    <version>1.0</version>
+    <name>Flotte - Spring Boot (bonus)</name>
+
+    <properties>
+        <java.version>17</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- Utilisé par l'entité Utilisateur (hachage BCrypt) -->
+        <dependency>
+            <groupId>org.mindrot</groupId>
+            <artifactId>jbcrypt</artifactId>
+            <version>0.4</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <resources>
+            <resource><directory>src/main/resources</directory></resource>
+            <resource>
+                <directory>../src/main/webapp/catalogue</directory>
+                <targetPath>static/catalogue</targetPath>
+            </resource>
+        </resources>
+        <plugins>
+            <!-- Ajoute les sources du projet principal... -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>sources-projet-principal</id>
+                        <phase>generate-sources</phase>
+                        <goals><goal>add-source</goal></goals>
+                        <configuration>
+                            <sources><source>../src/main/java</source></sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- ...mais ne compile que les entités et les interfaces métier réutilisées -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <includes>
+                        <include>ma/uir/awd/model/**</include>
+                        <include>ma/uir/awd/metier/IVehiculeMetier.java</include>
+                        <include>ma/uir/awd/metier/MetierException.java</include>
+                        <include>ma/uir/awd/metier/StockagePhotos.java</include>
+                        <include>ma/uir/awd/springboot/**</include>
+                    </includes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

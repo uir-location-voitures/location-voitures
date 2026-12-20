@@ -18,4 +18,10 @@ public interface IFactureDao
             LocalDate debut,
             LocalDate fin
     );
+
+    /** Facture avec location, réservation, client, véhicule et agent chargés (affichage). */
+    Facture findDetail(Long idFacture);
+
+    /** Factures des locations données (pour afficher le lien « facture » dans un historique). */
+    List<Facture> findByLocations(List<Long> idsLocations);
 }

@@ -22,5 +22,15 @@ public interface IUtilisateurMetier {
 
     Utilisateur trouver(Long idUtilisateur);
 
+    /**
+     * Suppression définitive (DELETE) d'un compte sans historique.
+     * Refusée : pour son propre compte, pour le dernier administrateur actif,
+     * et si le compte a des réservations, locations ou modèles IA (il faut alors le désactiver).
+     */
+    void supprimerDefinitivement(Long idUtilisateur, Long idDemandeur);
+
+    /** Nombre d'enregistrements liés au compte (0 = suppression définitive possible). */
+    long historique(Long idUtilisateur);
+
     List<Utilisateur> lister();
 }

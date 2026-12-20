@@ -192,4 +192,37 @@ public class LocationDaoImpl
             }
         }
     }
+
+    private static final String SELECT_DETAILLE =
+            "SELECT l FROM Location l " +
+            "JOIN FETCH l.reservation r " +
+            "JOIN FETCH r.client " +
+            "JOIN FETCH r.vehicule v " +
+            "JOIN FETCH v.categorie " +
+            "JOIN FETCH l.agent ";
+
+    @Override
+    public List<Location> findHistoriqueAgent(Long idAgent) {
+        if (idAgent == null) {
+            return Collections.emptyList();
+        }
+        return lire(session -> session.createQuery(
+                        SELECT_DETAILLE + "WHERE l.agent.id = :idAgent ORDER BY l.dateDepart DESC",
+                        Location.class)
+                .setParameter("idAgent", idAgent)
+                .getResultList(), "Erreur lors de la récupération de l'historique de l'agent.");
+    }
+
+    @Override
+    public List<Location> findToutes(StatutLocation statut, int max) {
+        return lire(session -> {
+            org.hibernate.query.Query<Location> q = session.createQuery(
+                    SELECT_DETAILLE + (statut == null ? "" : "WHERE l.statut = :statut ")
+                            + "ORDER BY l.dateDepart DESC", Location.class);
+            if (statut != null) {
+                q.setParameter("statut", statut);
+            }
+            return q.setMaxResults(max).getResultList();
+        }, "Erreur lors de la récupération des locations.");
+    }
 }

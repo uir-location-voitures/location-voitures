@@ -164,4 +164,22 @@ public abstract class GenericDaoImpl<T, ID>
             transaction.rollback();
         }
     }
+
+    /**
+     * Exécute une requête de lecture : dans la transaction métier en cours
+     * s'il y en a une, sinon dans une session ouverte puis fermée ici.
+     */
+    protected <R> R lire(java.util.function.Function<Session, R> requete, String messageErreur) {
+        boolean partagee = hasActiveTransaction();
+        Session session = partagee ? HibernateUtil.getCurrentSession() : getSession();
+        try {
+            return requete.apply(session);
+        } catch (RuntimeException e) {
+            throw new RuntimeException(messageErreur, e);
+        } finally {
+            if (!partagee) {
+                session.close();
+            }
+        }
+    }
 }

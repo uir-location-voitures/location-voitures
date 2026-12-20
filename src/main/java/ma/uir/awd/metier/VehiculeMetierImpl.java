@@ -13,12 +13,18 @@ import ma.uir.awd.model.Maintenance;
 import ma.uir.awd.model.StatutVehicule;
 import ma.uir.awd.model.Vehicule;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import java.io.File;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 public class VehiculeMetierImpl implements IVehiculeMetier {
+
+    private static final Logger LOG = LogManager.getLogger(VehiculeMetierImpl.class);
 
     private final IVehiculeDao vehiculeDao;
     private final IMaintenanceDao maintenanceDao;
@@ -67,24 +73,80 @@ public class VehiculeMetierImpl implements IVehiculeMetier {
             existant.setBoiteVitesse(v.getBoiteVitesse());
             existant.setNbPlaces(v.getNbPlaces());
             existant.setTarifJournalier(v.getTarifJournalier());
-            existant.setPhoto(v.getPhoto());
+            // La photo est gérée par enregistrerPhoto() : on ne l'efface pas ici.
             return existant;
         });
     }
 
     @Override
     public void supprimer(Long idVehicule) {
+        String motif = motifRefusSuppression(idVehicule);
+        if (motif != null) {
+            throw new MetierException(motif);
+        }
+        String photo = trouver(idVehicule).getPhoto();
+        // Les maintenances du véhicule sont supprimées avec lui (composition, cascade)
+        TransactionMetier.executer(() -> vehiculeDao.delete(idVehicule));
+        StockagePhotos.supprimer(photo);
+    }
+
+    @Override
+    public void supprimer(Long idVehicule, String immatriculationConfirmee) {
+        Vehicule v = trouver(idVehicule);
+        if (immatriculationConfirmee == null
+                || !v.getImmatriculation().equalsIgnoreCase(immatriculationConfirmee.trim())) {
+            throw new MetierException("Confirmation incorrecte : retapez exactement l'immatriculation "
+                    + v.getImmatriculation() + ".");
+        }
+        supprimer(idVehicule);
+        LOG.info("Véhicule supprimé : {} (id {})", v.getLibelle(), idVehicule);
+    }
+
+    @Override
+    public String motifRefusSuppression(Long idVehicule) {
         Vehicule v = trouver(idVehicule);
         if (v.getStatut() == StatutVehicule.LOUE) {
-            throw new MetierException("Impossible de supprimer un véhicule actuellement loué.");
+            return "Impossible de supprimer un véhicule actuellement loué.";
         }
+        long reservations = reservationDao.compterParVehicule(idVehicule);
+        if (reservations > 0) {
+            return "Ce véhicule a " + reservations + " réservation(s) dans l'historique : il ne peut pas "
+                    + "être supprimé (les factures doivent être conservées). "
+                    + "Mettez-le en maintenance pour le retirer de la location.";
+        }
+        return null;
+    }
+
+    @Override
+    public long nombreReservations(Long idVehicule) {
+        return reservationDao.compterParVehicule(idVehicule);
+    }
+
+    @Override
+    public Vehicule enregistrerPhoto(Long idVehicule, File fichier) {
+        trouver(idVehicule);
+        String nouveau = StockagePhotos.enregistrer(idVehicule, fichier);
+        String[] ancien = new String[1];
+        Vehicule v;
         try {
-            TransactionMetier.executer(() -> vehiculeDao.delete(idVehicule));
-        } catch (MetierException e) {
-            // Clé étrangère : le véhicule a des réservations dans l'historique
-            throw new MetierException("Ce véhicule a un historique de réservations : il ne peut pas être supprimé. "
-                    + "Mettez-le en maintenance pour le retirer de la location.", e);
+            v = TransactionMetier.executer(() -> {
+                Vehicule existant = vehiculeDao.findByIdPourMiseAJour(idVehicule);
+                ancien[0] = existant.getPhoto();
+                existant.setPhoto(nouveau);
+                return existant;
+            });
+        } catch (RuntimeException e) {
+            StockagePhotos.supprimer(nouveau);
+            throw e;
         }
+        StockagePhotos.supprimer(ancien[0]);
+        return v;
+    }
+
+    @Override
+    public File fichierPhoto(Long idVehicule) {
+        Vehicule v = idVehicule == null ? null : vehiculeDao.findById(idVehicule);
+        return v == null ? null : StockagePhotos.fichier(v.getPhoto());
     }
 
     @Override

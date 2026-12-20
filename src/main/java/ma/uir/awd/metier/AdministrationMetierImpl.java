@@ -91,6 +91,53 @@ public class AdministrationMetierImpl implements IAdministrationMetier {
     }
 
     @Override
+    public Categorie modifierCategorie(Long idCategorie, String libelle, String description) {
+        if (libelle == null || libelle.isBlank()) {
+            throw new MetierException("Le libellé de la catégorie est obligatoire.");
+        }
+        if (libelle.trim().length() > 50) {
+            throw new MetierException("Le libellé fait au plus 50 caractères.");
+        }
+        boolean doublon = categorieDao.findAll().stream()
+                .anyMatch(c -> !c.getId().equals(idCategorie) && c.getLibelle().equalsIgnoreCase(libelle.trim()));
+        if (doublon) {
+            throw new MetierException("Une autre catégorie porte déjà ce libellé.");
+        }
+        return TransactionMetier.executer(() -> {
+            Categorie c = idCategorie == null ? null : categorieDao.findById(idCategorie);
+            if (c == null) {
+                throw new MetierException("Catégorie introuvable.");
+            }
+            c.setLibelle(libelle.trim());
+            c.setDescription(description == null || description.isBlank() ? null : description.trim());
+            return c;
+        });
+    }
+
+    @Override
+    public void supprimerCategorie(Long idCategorie) {
+        Categorie c = idCategorie == null ? null : categorieDao.findById(idCategorie);
+        if (c == null) {
+            throw new MetierException("Catégorie introuvable.");
+        }
+        long vehicules = categorieDao.compterVehicules(idCategorie);
+        if (vehicules > 0) {
+            throw new MetierException("La catégorie « " + c.getLibelle() + " » contient encore " + vehicules
+                    + " véhicule(s) : changez-les de catégorie ou supprimez-les d'abord.");
+        }
+        TransactionMetier.executer(() -> categorieDao.delete(idCategorie));
+    }
+
+    @Override
+    public java.util.Map<Long, Long> nombreVehiculesParCategorie() {
+        java.util.Map<Long, Long> nombres = new java.util.LinkedHashMap<>();
+        for (Categorie c : categories()) {
+            nombres.put(c.getId(), categorieDao.compterVehicules(c.getId()));
+        }
+        return nombres;
+    }
+
+    @Override
     public List<Equipement> equipementsActifs() {
         return equipementDao.findAll().stream()
                 .filter(e -> Boolean.TRUE.equals(e.getActif()))

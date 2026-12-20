@@ -19,20 +19,22 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * Vérifie que les entités JPA correspondent à la base peuplée (schema.sql + seed.sql).
  * Le test est ignoré si la base n'est pas joignable (par exemple XAMPP arrêté).
  */
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "db.url",
+        matches = "\\Qjdbc:mysql://127.0.0.1:3307/awd_isole_01a29434?useSSL=false&serverTimezone=Africa/Casablanca&allowPublicKeyRetrieval=true\\E")
 class MappingTest {
 
-    private static final String URL = System.getProperty("db.url",
-            "jdbc:mysql://127.0.0.1:3307/location_voitures?useSSL=false&serverTimezone=Africa/Casablanca&allowPublicKeyRetrieval=true");
+    private static final String URL = System.getProperty("db.url");
 
     @BeforeAll
     static void baseJoignable() {
         boolean ok;
         try (Connection c = DriverManager.getConnection(URL, "root", "")) {
+            if (!"awd_isole_01a29434".equals(c.getCatalog())) throw new AssertionError("Base non isolée");
             ok = c.isValid(2);
         } catch (Exception e) {
             ok = false;
         }
-        assumeTrue(ok, "Base location_voitures non joignable : test ignoré");
+        assumeTrue(ok, "Base isolée non joignable : test ignoré");
         System.setProperty("db.url", URL);
     }
 

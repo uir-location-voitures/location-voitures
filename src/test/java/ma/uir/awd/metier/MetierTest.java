@@ -44,10 +44,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * - Le scénario complet crée un client de test puis le supprime à la fin
  *   (nettoyage dans @AfterAll), et remet le véhicule dans son état initial.
  */
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "db.url",
+        matches = "\\Qjdbc:mysql://127.0.0.1:3307/awd_isole_01a29434?useSSL=false&serverTimezone=Africa/Casablanca&allowPublicKeyRetrieval=true\\E")
 class MetierTest {
 
-    private static final String URL = System.getProperty("db.url",
-            "jdbc:mysql://127.0.0.1:3307/location_voitures?useSSL=false&serverTimezone=Africa/Casablanca&allowPublicKeyRetrieval=true");
+    private static final String URL = System.getProperty("db.url");
     private static final String PREFIXE_EMAIL = "test.metier.";
 
     private static Long idVehiculeScenario;
@@ -65,11 +66,12 @@ class MetierTest {
     static void baseJoignable() {
         boolean ok;
         try (Connection c = DriverManager.getConnection(URL, "root", "")) {
+            if (!"awd_isole_01a29434".equals(c.getCatalog())) throw new AssertionError("Base non isolée");
             ok = c.isValid(2);
         } catch (Exception e) {
             ok = false;
         }
-        assumeTrue(ok, "Base location_voitures non joignable : test ignoré");
+        assumeTrue(ok, "Base isolée non joignable : test ignoré");
         System.setProperty("db.url", URL);
         nettoyer();
     }
@@ -84,6 +86,7 @@ class MetierTest {
     /** Supprime tout ce qu'a créé le scénario de test, et restaure le véhicule. */
     private static void nettoyer() {
         try (Connection c = DriverManager.getConnection(URL, "root", "")) {
+            if (!"awd_isole_01a29434".equals(c.getCatalog())) throw new AssertionError("Base non isolée");
             String clients = "(SELECT id FROM utilisateur WHERE email LIKE '" + PREFIXE_EMAIL + "%')";
             String reservations = "(SELECT id FROM reservation WHERE client_id IN " + clients + ")";
             c.createStatement().executeUpdate("DELETE FROM facture WHERE location_id IN "

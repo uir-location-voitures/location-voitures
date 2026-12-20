@@ -2,6 +2,8 @@ package ma.uir.awd.metier;
 
 import ma.uir.awd.dao.IUtilisateurDao;
 import ma.uir.awd.dao.UtilisateurDaoImpl;
+import ma.uir.awd.model.Administrateur;
+import ma.uir.awd.model.Agent;
 import ma.uir.awd.model.Utilisateur;
 
 import java.time.LocalDateTime;
@@ -59,6 +61,12 @@ public class UtilisateurMetierImpl implements IUtilisateurMetier {
             existant.setPrenom(u.getPrenom().trim());
             existant.setEmail(email);
             existant.setTelephone(u.getTelephone());
+            if (existant instanceof Agent && u instanceof Agent) {
+                String matricule = ((Agent) u).getMatricule();
+                if (matricule != null && !matricule.isBlank()) {
+                    ((Agent) existant).setMatricule(matricule.trim().toUpperCase());
+                }
+            }
             if (u.getActif() != null) {
                 existant.setActif(u.getActif());
             }
@@ -78,6 +86,29 @@ public class UtilisateurMetierImpl implements IUtilisateurMetier {
     @Override
     public void supprimer(Long idUtilisateur) {
         TransactionMetier.executer(() -> chargerOuErreur(idUtilisateur).setActif(Boolean.FALSE));
+    }
+
+    @Override
+    public void supprimerDefinitivement(Long idUtilisateur, Long idDemandeur) {
+        Utilisateur u = trouver(idUtilisateur);
+        if (idUtilisateur.equals(idDemandeur)) {
+            throw new MetierException("Vous ne pouvez pas supprimer votre propre compte.");
+        }
+        if (u instanceof Administrateur && Boolean.TRUE.equals(u.getActif())
+                && utilisateurDao.compterAdministrateursActifs() <= 1) {
+            throw new MetierException("Impossible de supprimer le dernier administrateur actif.");
+        }
+        long lignes = utilisateurDao.compterHistorique(idUtilisateur);
+        if (lignes > 0) {
+            throw new MetierException("Ce compte a un historique (" + lignes + " réservation(s), location(s) "
+                    + "ou modèle(s) IA) : il ne peut pas être supprimé définitivement. Désactivez-le.");
+        }
+        TransactionMetier.executer(() -> utilisateurDao.delete(idUtilisateur));
+    }
+
+    @Override
+    public long historique(Long idUtilisateur) {
+        return utilisateurDao.compterHistorique(idUtilisateur);
     }
 
     @Override

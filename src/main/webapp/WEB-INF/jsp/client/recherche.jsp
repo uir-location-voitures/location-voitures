@@ -1,3 +1,4 @@
+<%@ taglib prefix="flotte" tagdir="/WEB-INF/tags" %>
 <%@ include file="/WEB-INF/jsp/commun/taglibs.jspf" %>
 <c:set var="titre" value="Rechercher un véhicule"/>
 <%@ include file="/WEB-INF/jsp/commun/entete.jspf" %>
@@ -23,7 +24,8 @@
                 <option value="">Toutes</option>
                 <c:forEach var="x" items="${boites}"><option ${boite == x ? 'selected' : ''}>${x}</option></c:forEach>
             </select></div>
-        <div><label>Prix max / jour (MAD)</label><input type="number" min="0" name="prixMax" value="<c:out value='${prixMax}'/>" style="width:140px"></div>
+        <div><label>Prix min / jour (MAD)</label><input type="number" min="0" name="prixMin" value="<c:out value='${prixMin}'/>" style="width:130px"></div>
+        <div><label>Prix max / jour (MAD)</label><input type="number" min="0" name="prixMax" value="<c:out value='${prixMax}'/>" style="width:130px"></div>
         <button type="submit">Rechercher</button>
     </form>
 </div>
@@ -32,6 +34,7 @@
 <div class="vehicules">
     <c:forEach var="v" items="${vehicules}">
         <div class="carte vehicule">
+            <flotte:photo voiture="${v}" classe="photo-vehicule"/>
             <h3><c:out value="${v.marque} ${v.modele}"/></h3>
             <div class="discret"><c:out value="${v.categorie.libelle}"/> · ${v.carburant} · ${v.boiteVitesse} · ${v.nbPlaces} places</div>
             <div class="prix">${v.tarifJournalier} MAD <span class="discret">/ jour</span></div>
@@ -40,4 +43,5 @@
     </c:forEach>
 </div>
 <c:if test="${empty vehicules}"><div class="carte">Aucun véhicule disponible pour ces critères. Essayez d'autres dates.</div></c:if>
+<p class="discret"><a href="${ctx}/catalogue/credits.html">Photos illustratives et crédits</a></p>
 <%@ include file="/WEB-INF/jsp/commun/pied.jspf" %>

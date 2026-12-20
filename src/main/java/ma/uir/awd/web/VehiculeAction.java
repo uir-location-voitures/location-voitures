@@ -4,6 +4,7 @@ import ma.uir.awd.metier.AdministrationMetierImpl;
 import ma.uir.awd.metier.IAdministrationMetier;
 import ma.uir.awd.metier.IVehiculeMetier;
 import ma.uir.awd.metier.MetierException;
+import ma.uir.awd.metier.StockagePhotos;
 import ma.uir.awd.metier.VehiculeMetierImpl;
 import ma.uir.awd.model.Categorie;
 import ma.uir.awd.model.CritereRecherche;
@@ -13,6 +14,12 @@ import ma.uir.awd.model.TypeCarburant;
 import ma.uir.awd.model.TypeMaintenance;
 import ma.uir.awd.model.Vehicule;
 
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
@@ -32,6 +39,7 @@ public class VehiculeAction extends BaseAction {
     private String categorieId;
     private String carburant;
     private String boite;
+    private String prixMin;
     private String prixMax;
 
     // Formulaire véhicule (agent)
@@ -42,6 +50,20 @@ public class VehiculeAction extends BaseAction {
     private String nbPlaces;
     private String tarifJournalier;
     private String kilometrage;
+
+    // Photo envoyée par le formulaire (intercepteur fileUpload de Struts)
+    private File photo;
+    private String photoContentType;
+    private String photoFileName;
+
+    // Suppression sécurisée
+    private String confirmation;
+    private String motifRefus;
+    private long nombreReservations;
+
+    // Photo renvoyée au navigateur (résultat « stream »)
+    private InputStream fluxPhoto;
+    private String typePhoto;
 
     // Maintenance (agent)
     private Long idMaintenance;
@@ -73,7 +95,11 @@ public class VehiculeAction extends BaseAction {
             c.setCategorieId(entierLong(categorieId, "catégorie"));
             c.setCarburant(vide(carburant) ? null : TypeCarburant.valueOf(carburant));
             c.setBoite(vide(boite) ? null : TypeBoite.valueOf(boite));
+            c.setPrixMin(decimal(prixMin, "prix minimum"));
             c.setPrixMax(decimal(prixMax, "prix maximum"));
+            if (c.getPrixMin() != null && c.getPrixMax() != null && c.getPrixMin().compareTo(c.getPrixMax()) > 0) {
+                throw new MetierException("Le prix minimum doit être inférieur ou égal au prix maximum.");
+            }
             vehicules = vehiculeMetier.rechercher(c);
             return SUCCESS;
         } catch (MetierException e) {
@@ -91,11 +117,7 @@ public class VehiculeAction extends BaseAction {
     public String formulaire() {
         categories = administrationMetier.categories();
         if (id != null) {
-            // rechercher() charge la catégorie avec le véhicule (JOIN FETCH)
-            vehicule = vehiculeMetier.rechercher(null).stream()
-                    .filter(v -> v.getId().equals(id))
-                    .findFirst()
-                    .orElseThrow(() -> new MetierException("Véhicule introuvable."));
+            vehicule = chargerAvecCategorie(id);
             remplirChamps(vehicule);
         }
         return INPUT;
@@ -116,28 +138,117 @@ public class VehiculeAction extends BaseAction {
             v.setNbPlaces(entier(nbPlaces, "nombre de places"));
             v.setTarifJournalier(decimal(tarifJournalier, "tarif journalier"));
             v.setKilometrage(entier(kilometrage, "kilométrage"));
-            if (id == null) {
-                vehiculeMetier.ajouter(v);
-                flash("Véhicule ajouté.");
+            Vehicule enregistre;
+            boolean nouveau = (id == null);
+            if (nouveau) {
+                enregistre = vehiculeMetier.ajouter(v);
+                id = enregistre.getId();
             } else {
-                vehiculeMetier.modifier(v);
-                flash("Véhicule modifié.");
+                enregistre = vehiculeMetier.modifier(v);
             }
+            String message = (nouveau ? "Véhicule ajouté : " : "Véhicule modifié : ")
+                    + enregistre.getMarque() + " " + enregistre.getModele() + ".";
+            if (photo != null) {
+                try {
+                    vehiculeMetier.enregistrerPhoto(id, photo);
+                    message += " Photo enregistrée.";
+                } catch (MetierException e) {
+                    // Le véhicule est enregistré : on signale seulement le problème de photo
+                    flash("Erreur : " + message + " Photo refusée : " + e.getMessage());
+                    return SUCCESS;
+                }
+            }
+            flash(message);
             return SUCCESS;
         } catch (MetierException e) {
             categories = administrationMetier.categories();
+            if (id != null) {
+                vehicule = chargerAvecCategorie(id);
+            }
             return erreur(e, INPUT);
         }
     }
 
+    /** Page de confirmation (GET) : rien n'est supprimé ici. */
+    public String confirmerSuppression() {
+        vehicule = chargerAvecCategorie(id);
+        motifRefus = vehiculeMetier.motifRefusSuppression(id);
+        nombreReservations = vehiculeMetier.nombreReservations(id);
+        return INPUT;
+    }
+
+    /**
+     * Suppression sécurisée : rôle AGENT (intercepteur), POST + jeton anti-CSRF,
+     * immatriculation retapée, puis règles métier (pas loué, aucun historique).
+     */
     public String supprimer() {
         try {
-            vehiculeMetier.supprimer(id);
-            flash("Véhicule supprimé.");
+            verifierRequeteSecurisee();
+            Vehicule v = vehiculeMetier.trouver(id);
+            vehiculeMetier.supprimer(id, confirmation);
+            flash("Véhicule supprimé : " + v.getLibelle() + ".");
+            return SUCCESS;
         } catch (MetierException e) {
             flash("Erreur : " + e.getMessage());
+            return "confirmation";
         }
-        return SUCCESS;
+    }
+
+    // ================================================================ Photo (tous les rôles connectés)
+
+    /**
+     * Envoie la photo du véhicule. S'il n'en a pas, envoie une image SVG
+     * générée qui affiche le nom du véhicule (marque, modèle, carburant, boîte, places).
+     */
+    public String photoVehicule() {
+        File fichier = vehiculeMetier.fichierPhoto(id);
+        if (fichier != null) {
+            try {
+                fluxPhoto = new FileInputStream(fichier);
+                typePhoto = StockagePhotos.typeMime(fichier.getName());
+                return "image";
+            } catch (FileNotFoundException e) {
+                // on enverra l'image générée
+            }
+        }
+        Vehicule v = vehiculeMetier.trouver(id);
+        fluxPhoto = new ByteArrayInputStream(imageParDefaut(v).getBytes(StandardCharsets.UTF_8));
+        typePhoto = "image/svg+xml;charset=UTF-8";
+        return "image";
+    }
+
+    private static String imageParDefaut(Vehicule v) {
+        String nom = echapper(v.getMarque() + " " + v.getModele());
+        String detail = echapper(v.getCarburant() + " · " + v.getBoiteVitesse() + " · " + v.getNbPlaces() + " places");
+        return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 360'>"
+                + "<rect width='640' height='360' fill='#eef2f8'/>"
+                // silhouette de voiture
+                + "<g fill='#c4cedd'>"
+                + "<path d='M150 215 L190 150 Q200 135 220 135 L410 135 Q432 135 446 150 L500 205 L530 212 Q552 218 552 240 L552 262 L88 262 L88 238 Q88 220 108 217 Z'/>"
+                + "</g>"
+                + "<g fill='#8a97ab'><circle cx='190' cy='262' r='34'/><circle cx='460' cy='262' r='34'/></g>"
+                + "<g fill='#eef2f8'><circle cx='190' cy='262' r='14'/><circle cx='460' cy='262' r='14'/>"
+                + "<path d='M214 160 L300 160 L300 205 L188 205 Z'/><path d='M318 160 L404 160 L450 205 L318 205 Z'/></g>"
+                + "<text x='320' y='62' text-anchor='middle' font-family='Segoe UI, Arial, sans-serif' "
+                + "font-size='34' font-weight='700' fill='#1d2939'>" + nom + "</text>"
+                + "<text x='320' y='98' text-anchor='middle' font-family='Segoe UI, Arial, sans-serif' "
+                + "font-size='18' fill='#667085'>" + detail + "</text>"
+                + "<text x='320' y='335' text-anchor='middle' font-family='Segoe UI, Arial, sans-serif' "
+                + "font-size='14' fill='#98a2b3'>Photo non disponible</text>"
+                + "</svg>";
+    }
+
+    private static String echapper(String texte) {
+        return texte.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("'", "&#39;").replace("\"", "&quot;");
+    }
+
+    /** Véhicule avec sa catégorie chargée (JOIN FETCH dans rechercher()). */
+    private Vehicule chargerAvecCategorie(Long idVehicule) {
+        return vehiculeMetier.rechercher(null).stream()
+                .filter(v -> v.getId().equals(idVehicule))
+                .findFirst()
+                .orElseThrow(() -> new MetierException("Véhicule introuvable."));
     }
 
     // ================================================================ Agent : maintenance
@@ -211,6 +322,8 @@ public class VehiculeAction extends BaseAction {
     public void setCarburant(String carburant) { this.carburant = carburant; }
     public String getBoite() { return boite; }
     public void setBoite(String boite) { this.boite = boite; }
+    public String getPrixMin() { return prixMin; }
+    public void setPrixMin(String prixMin) { this.prixMin = prixMin; }
     public String getPrixMax() { return prixMax; }
     public void setPrixMax(String prixMax) { this.prixMax = prixMax; }
     public Long getId() { return id; }
@@ -238,5 +351,14 @@ public class VehiculeAction extends BaseAction {
     public String getCout() { return cout; }
     public void setCout(String cout) { this.cout = cout; }
     public String getDescription() { return description; }
+    public void setPhoto(File photo) { this.photo = photo; }
+    public void setPhotoContentType(String photoContentType) { this.photoContentType = photoContentType; }
+    public void setPhotoFileName(String photoFileName) { this.photoFileName = photoFileName; }
+    public String getConfirmation() { return confirmation; }
+    public void setConfirmation(String confirmation) { this.confirmation = confirmation; }
+    public String getMotifRefus() { return motifRefus; }
+    public long getNombreReservations() { return nombreReservations; }
+    public InputStream getFluxPhoto() { return fluxPhoto; }
+    public String getTypePhoto() { return typePhoto; }
     public void setDescription(String description) { this.description = description; }
 }

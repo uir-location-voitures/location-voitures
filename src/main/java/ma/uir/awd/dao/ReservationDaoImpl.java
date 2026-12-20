@@ -358,4 +358,12 @@ public class ReservationDaoImpl
             }
         }
     }
+
+    @Override
+    public long compterParVehicule(Long idVehicule) {
+        return lire(session -> session.createQuery(
+                        "SELECT COUNT(r) FROM Reservation r WHERE r.vehicule.id = :id", Long.class)
+                .setParameter("id", idVehicule)
+                .getSingleResult(), "Erreur lors du comptage des réservations du véhicule.");
+    }
 }

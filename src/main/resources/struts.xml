@@ -8,6 +8,9 @@
   /client/...  : espace client        (AuthInterceptor, rôle CLIENT)
   /agent/...   : espace agent         (AuthInterceptor, rôle AGENT)
   /admin/...   : espace administrateur (AuthInterceptor, rôle ADMIN)
+  /commun/...  : tout utilisateur connecté (photos des véhicules)
+  Actions destructrices (suppressions, modifications de comptes) : POST + jeton anti-CSRF
+  vérifiés dans BaseAction.verifierRequeteSecurisee().
   Après chaque formulaire POST : redirection (redirectAction) pour éviter le double envoi.
 -->
 <struts>
@@ -16,6 +19,8 @@
     <constant name="struts.i18n.encoding" value="UTF-8"/>
     <constant name="struts.action.extension" value="action,,"/>
     <constant name="struts.parameters.requireAnnotations" value="false"/>
+    <!-- Upload des photos : 10 Mo max pour la requête ; la couche métier limite la photo à 2 Mo -->
+    <constant name="struts.multipart.maxSize" value="10485760"/>
 
     <!-- ============================================================ Base commune -->
     <package name="base" namespace="/" extends="struts-default" abstract="true">
@@ -66,6 +71,26 @@
         </action>
     </package>
 
+    <!-- ============================================================ Commun (connecté, tout rôle) -->
+    <package name="commun" namespace="/commun" extends="base">
+        <interceptors>
+            <interceptor-stack name="pileConnecte">
+                <interceptor-ref name="auth"/>
+                <interceptor-ref name="defaultStack"/>
+            </interceptor-stack>
+        </interceptors>
+        <default-interceptor-ref name="pileConnecte"/>
+
+        <action name="photoVehicule" class="ma.uir.awd.web.VehiculeAction" method="photoVehicule">
+            <result name="image" type="stream">
+                <param name="contentType">${typePhoto}</param>
+                <param name="inputName">fluxPhoto</param>
+                <param name="contentDisposition">inline</param>
+                <param name="bufferSize">8192</param>
+            </result>
+        </action>
+    </package>
+
     <!-- ============================================================ Client -->
     <package name="client" namespace="/client" extends="base">
         <interceptors>
@@ -92,6 +117,13 @@
         </action>
         <action name="annuler" class="ma.uir.awd.web.ReservationAction" method="annuler">
             <result name="success" type="redirectAction">mesReservations</result>
+        </action>
+        <action name="mesFactures" class="ma.uir.awd.web.FactureAction" method="mesFactures">
+            <result name="success">/WEB-INF/jsp/client/mes-factures.jsp</result>
+        </action>
+        <action name="facture" class="ma.uir.awd.web.FactureAction" method="factureClient">
+            <result name="success">/WEB-INF/jsp/commun/facture.jsp</result>
+            <result name="liste" type="redirectAction">mesFactures</result>
         </action>
     </package>
 
@@ -131,8 +163,11 @@
             <result name="liste" type="redirectAction">locations</result>
         </action>
         <action name="facture" class="ma.uir.awd.web.LocationAction" method="facture">
-            <result name="success">/WEB-INF/jsp/agent/facture.jsp</result>
+            <result name="success">/WEB-INF/jsp/commun/facture.jsp</result>
             <result name="liste" type="redirectAction">locations</result>
+        </action>
+        <action name="historique" class="ma.uir.awd.web.LocationAction" method="historique">
+            <result name="success">/WEB-INF/jsp/agent/historique.jsp</result>
         </action>
 
         <!-- Flotte et maintenance -->
@@ -146,8 +181,15 @@
             <result name="input">/WEB-INF/jsp/agent/vehicule.jsp</result>
             <result name="success" type="redirectAction">flotte</result>
         </action>
+        <action name="confirmerSuppression" class="ma.uir.awd.web.VehiculeAction" method="confirmerSuppression">
+            <result name="input">/WEB-INF/jsp/agent/supprimer-vehicule.jsp</result>
+        </action>
         <action name="supprimerVehicule" class="ma.uir.awd.web.VehiculeAction" method="supprimer">
             <result name="success" type="redirectAction">flotte</result>
+            <result name="confirmation" type="redirectAction">
+                <param name="actionName">confirmerSuppression</param>
+                <param name="id">${id}</param>
+            </result>
         </action>
         <action name="maintenances" class="ma.uir.awd.web.VehiculeAction" method="maintenances">
             <result name="success">/WEB-INF/jsp/agent/maintenances.jsp</result>
@@ -199,6 +241,36 @@
                 <param name="filtreRole">${filtreRole}</param>
             </result>
         </action>
+        <action name="utilisateur" class="ma.uir.awd.web.AdminAction" method="utilisateur">
+            <result name="input">/WEB-INF/jsp/admin/utilisateur.jsp</result>
+        </action>
+        <action name="modifierUtilisateur" class="ma.uir.awd.web.AdminAction" method="modifierUtilisateur">
+            <result name="success" type="redirectAction">
+                <param name="actionName">utilisateurs</param>
+                <param name="filtreRole">TOUS</param>
+            </result>
+            <result name="fiche" type="redirectAction">
+                <param name="actionName">utilisateur</param>
+                <param name="id">${id}</param>
+            </result>
+        </action>
+        <action name="supprimerUtilisateur" class="ma.uir.awd.web.AdminAction" method="supprimerUtilisateur">
+            <result name="success" type="redirectAction">
+                <param name="actionName">utilisateurs</param>
+                <param name="filtreRole">TOUS</param>
+            </result>
+            <result name="fiche" type="redirectAction">
+                <param name="actionName">utilisateur</param>
+                <param name="id">${id}</param>
+            </result>
+        </action>
+        <action name="locations" class="ma.uir.awd.web.AdminAction" method="locations">
+            <result name="success">/WEB-INF/jsp/admin/locations.jsp</result>
+        </action>
+        <action name="facture" class="ma.uir.awd.web.FactureAction" method="factureAdmin">
+            <result name="success">/WEB-INF/jsp/commun/facture.jsp</result>
+            <result name="liste" type="redirectAction">locations</result>
+        </action>
         <action name="parametres" class="ma.uir.awd.web.AdminAction" method="parametres">
             <result name="input">/WEB-INF/jsp/admin/parametres.jsp</result>
         </action>
@@ -211,6 +283,12 @@
         </action>
         <action name="ajouterCategorie" class="ma.uir.awd.web.AdminAction" method="ajouterCategorie">
             <result name="input">/WEB-INF/jsp/admin/categories.jsp</result>
+            <result name="success" type="redirectAction">categories</result>
+        </action>
+        <action name="modifierCategorie" class="ma.uir.awd.web.AdminAction" method="modifierCategorie">
+            <result name="success" type="redirectAction">categories</result>
+        </action>
+        <action name="supprimerCategorie" class="ma.uir.awd.web.AdminAction" method="supprimerCategorie">
             <result name="success" type="redirectAction">categories</result>
         </action>
         <action name="modeles" class="ma.uir.awd.web.ModeleAction" method="modeles">
