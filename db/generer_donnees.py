@@ -228,7 +228,7 @@ for i in range(NB_CLIENTS):
                         adresse=f"{random.randint(1, 250)} rue {random.choice(QUARTIERS)}, {random.choice(VILLES)}",
                         inscription=inscription, segment=segment,
                         # activité : quelques clients fidèles, beaucoup d'occasionnels
-                        poids=random.lognormvariate(0, 1.0)))
+                        poids=random.lognormvariate(0, 1.4)))
 
 # ---------------------------------------------------------------------------
 # 2. Véhicules
@@ -362,13 +362,20 @@ for v in vehicules:
             continue
 
         # --- Réservation passée : honorée ou non ? (cible du modèle FIABILITE) ---
-        p_non = {"FIABLE": 0.05, "MOYEN": 0.16, "RISQUE": 0.42}[c["segment"]]
-        if delai > 20:
-            p_non += 0.06
+        delai_reel = max(0, (debut - creation.date()).days)
+        p_non = {"FIABLE": 0.02, "MOYEN": 0.07, "RISQUE": 0.18}[c["segment"]]
+        p_non += 0.012 * min(delai_reel, 30)              # plus on réserve tôt, plus on renonce
         if historique_client.get(c["id"], 0) == 0:
-            p_non += 0.05
-        if km_estime / duree > 300:
-            p_non += 0.04
+            p_non += 0.10                                  # client sans historique
+        if km_estime / duree > 170:
+            p_non += 0.10                                  # kilométrage déclaré élevé
+        if age(c, debut) < 30:
+            p_non += 0.08
+        if v["tarif"] >= 500:
+            p_non += 0.08                                  # véhicules chers
+        if debut.weekday() >= 4:
+            p_non += 0.06                                  # départs vendredi-dimanche
+        p_non = min(p_non, 0.90)
 
         traitement = creation + timedelta(hours=random.randint(1, 30))
         if traitement.date() >= debut:
@@ -403,13 +410,17 @@ for v in vehicules:
                  prevue=fin, retour=None, km_retour=None, carb_retour=None, statut="EN_COURS")
 
         # Retard ? (cible du modèle RETARD)
-        p_retard = {"FIABLE": 0.07, "MOYEN": 0.20, "RISQUE": 0.42}[c["segment"]]
+        p_retard = {"FIABLE": 0.04, "MOYEN": 0.14, "RISQUE": 0.32}[c["segment"]]
         if duree >= 8:
-            p_retard += 0.08
+            p_retard += 0.15
         if debut.month in (7, 8):
-            p_retard += 0.06
+            p_retard += 0.12
         if age(c, debut) < 25:
-            p_retard += 0.07
+            p_retard += 0.12
+        if fin.weekday() == 6:
+            p_retard += 0.10
+        if age(c, debut) < 25 and duree >= 8:
+            p_retard += 0.10
         jours_retard = 0
         if random.random() < p_retard:
             jours_retard = random.choices([1, 2, 3, 4, 5], [0.55, 0.25, 0.1, 0.06, 0.04])[0]
