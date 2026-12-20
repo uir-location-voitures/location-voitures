@@ -15,4 +15,9 @@ public interface ILocationDao
     Boolean existeLocationEnRetard(Long idVehicule);
 
     List<Location> findTerminees();
+    /** Locations terminées avec réservation, client, véhicule et catégorie chargés (entraînement IA). */
+    List<Location> findTermineesPourEntrainement();
+
+    /** Locations terminées d'un client (historique pour la prédiction de retard). */
+    List<Location> findTermineesByClient(Long idClient);
 }

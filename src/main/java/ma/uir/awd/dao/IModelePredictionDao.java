@@ -10,4 +10,6 @@ public interface IModelePredictionDao
     ModelePrediction findActif(TypeModele type);
 
     void desactiverActif(TypeModele type);
+    /** Dernier modèle entraîné du type donné, actif ou non. */
+    ModelePrediction findDernier(TypeModele type);
 }

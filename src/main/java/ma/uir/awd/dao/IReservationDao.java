@@ -5,6 +5,7 @@ import ma.uir.awd.model.Reservation;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 public interface IReservationDao
         extends IGenericDao<Reservation, Long> {
@@ -18,7 +19,8 @@ public interface IReservationDao
             LocalDate debut,
             LocalDate fin
     );
-
+    /** Nombre d'équipements par réservation (id -> nombre), pour les modèles IA. */
+    Map<Long, Integer> compterEquipementsParReservation();
     Integer compterEnCoursParClient(Long idClient);
 
     List<Reservation> findEnAttente();

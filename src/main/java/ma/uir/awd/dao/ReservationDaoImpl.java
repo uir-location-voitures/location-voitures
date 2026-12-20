@@ -7,9 +7,7 @@ import org.hibernate.LockOptions;
 import org.hibernate.Session;
 
 import java.time.LocalDate;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 public class ReservationDaoImpl
         extends GenericDaoImpl<Reservation, Long>
@@ -333,6 +331,27 @@ public class ReservationDaoImpl
                     e
             );
 
+        } finally {
+            if (!shared) {
+                session.close();
+            }
+        }
+    }
+    @Override
+    public Map<Long, Integer> compterEquipementsParReservation() {
+        boolean shared = hasActiveTransaction();
+        Session session = shared ? HibernateUtil.getCurrentSession() : getSession();
+        try {
+            List<Object[]> lignes = session.createQuery(
+                    "SELECT r.id, COUNT(e) FROM Reservation r JOIN r.equipements e GROUP BY r.id",
+                    Object[].class).getResultList();
+            Map<Long, Integer> resultat = new HashMap<>();
+            for (Object[] l : lignes) {
+                resultat.put((Long) l[0], ((Long) l[1]).intValue());
+            }
+            return resultat;
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur lors du comptage des équipements.", e);
         } finally {
             if (!shared) {
                 session.close();

@@ -27,9 +27,10 @@ public class ModeleAction extends BaseAction {
 
     public String entrainer() {
         try {
+            Long idAdmin = utilisateurId();
             MetriquesModele m = "RETARD".equals(type)
-                    ? risqueRetardMetier.entrainer()
-                    : fiabiliteMetier.entrainer();
+                    ? risqueRetardMetier.entrainer(idAdmin)
+                    : fiabiliteMetier.entrainer(idAdmin);
             flash(String.format("Modèle %s entraîné : F1 = %.3f (baseline %.3f) -> %s.",
                     "RETARD".equals(type) ? "RETARD" : "FIABILITE", m.getF1(), m.getF1Baseline(),
                     m.battBaseline() ? "activé" : "non activé (ne bat pas la baseline)"));

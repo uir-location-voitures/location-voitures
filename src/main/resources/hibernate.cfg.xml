@@ -6,7 +6,7 @@
     <session-factory>
         <!-- Connexion à MariaDB (XAMPP) sur le port 3307 -->
         <property name="hibernate.connection.driver_class">com.mysql.cj.jdbc.Driver</property>
-        <property name="hibernate.connection.url">jdbc:mysql://127.0.0.1:3307/location_voitures?useSSL=false&amp;serverTimezone=Africa/Casablanca&amp;allowPublicKeyRetrieval=true&amp;characterEncoding=UTF-8</property>
+        <property name="hibernate.connection.url">jdbc:mysql://127.0.0.1:3306/location_voitures?useSSL=false&amp;serverTimezone=Africa/Casablanca&amp;allowPublicKeyRetrieval=true&amp;characterEncoding=UTF-8</property>
         <property name="hibernate.connection.username">root</property>
         <property name="hibernate.connection.password"></property>
         <property name="hibernate.dialect">org.hibernate.dialect.MariaDB103Dialect</property>

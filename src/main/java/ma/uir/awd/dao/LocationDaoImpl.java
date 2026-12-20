@@ -142,4 +142,54 @@ public class LocationDaoImpl
             }
         }
     }
+    @Override
+    public List<Location> findTermineesPourEntrainement() {
+        boolean shared = hasActiveTransaction();
+        Session session = shared ? HibernateUtil.getCurrentSession() : getSession();
+        try {
+            return session.createQuery(
+                            "SELECT l FROM Location l " +
+                                    "JOIN FETCH l.reservation r " +
+                                    "JOIN FETCH r.client " +
+                                    "JOIN FETCH r.vehicule v " +
+                                    "JOIN FETCH v.categorie " +
+                                    "WHERE l.statut = :statut " +
+                                    "ORDER BY l.dateDepart ASC",
+                            Location.class)
+                    .setParameter("statut", StatutLocation.TERMINEE)
+                    .getResultList();
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur lors de la lecture des locations pour l'entraînement.", e);
+        } finally {
+            if (!shared) {
+                session.close();
+            }
+        }
+    }
+
+    @Override
+    public List<Location> findTermineesByClient(Long idClient) {
+        if (idClient == null) {
+            return Collections.emptyList();
+        }
+        boolean shared = hasActiveTransaction();
+        Session session = shared ? HibernateUtil.getCurrentSession() : getSession();
+        try {
+            return session.createQuery(
+                            "SELECT l FROM Location l " +
+                                    "WHERE l.reservation.client.id = :idClient " +
+                                    "AND l.statut = :statut " +
+                                    "ORDER BY l.dateDepart ASC",
+                            Location.class)
+                    .setParameter("idClient", idClient)
+                    .setParameter("statut", StatutLocation.TERMINEE)
+                    .getResultList();
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur lors de la lecture de l'historique du client.", e);
+        } finally {
+            if (!shared) {
+                session.close();
+            }
+        }
+    }
 }

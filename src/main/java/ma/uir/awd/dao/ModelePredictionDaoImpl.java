@@ -101,4 +101,28 @@ public class ModelePredictionDaoImpl
             }
         }
     }
+    @Override
+    public ModelePrediction findDernier(TypeModele type) {
+        if (type == null) {
+            return null;
+        }
+        boolean shared = hasActiveTransaction();
+        Session session = shared ? HibernateUtil.getCurrentSession() : getSession();
+        try {
+            List<ModelePrediction> resultats = session.createQuery(
+                            "FROM ModelePrediction m WHERE m.typeModele = :type " +
+                                    "ORDER BY m.dateEntrainement DESC",
+                            ModelePrediction.class)
+                    .setParameter("type", type)
+                    .setMaxResults(1)
+                    .getResultList();
+            return resultats.isEmpty() ? null : resultats.get(0);
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur lors de la recherche du dernier modèle.", e);
+        } finally {
+            if (!shared) {
+                session.close();
+            }
+        }
+    }
 }
